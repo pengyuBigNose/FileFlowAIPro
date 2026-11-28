@@ -1,0 +1,16 @@
+{
+  "name": "fileflow-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first file automation and AI agent harness",
+  "scripts": {
+    "dev": "pnpm --filter @fileflow/desktop dev",
+    "build": "pnpm --filter @fileflow/desktop build",
+    "start": "pnpm --filter @fileflow/desktop start",
+    "lint": "pnpm --filter @fileflow/desktop lint",
+    "typecheck": "pnpm -r typecheck",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  }
+}
