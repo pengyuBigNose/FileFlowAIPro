@@ -1,6 +1,7 @@
 'IPC 统一注册入口'
 
 import { registerAppHandlers } from './app'
+import { registerWorkspaceHandlers } from './workspace'
 
 let registered = false
 
@@ -15,6 +16,7 @@ export function registerIpcHandlers(): void {
   }
 
   registerAppHandlers()
+  registerWorkspaceHandlers()
 
   registered = true
 }

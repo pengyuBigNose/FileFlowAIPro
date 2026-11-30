@@ -1,1 +1,1 @@
-{"version":3,"file":"index.js","sourceRoot":"","sources":["../src/index.ts"],"names":[],"mappings":";;;AAAA,6DAA0D;AAAjD,iHAAA,cAAc,OAAA;AAEvB,yCAGoB;AAFlB,sGAAA,SAAS,OAAA;AACT,uGAAA,UAAU,OAAA"}
+{"version":3,"file":"index.js","sourceRoot":"","sources":["../src/index.ts"],"names":[],"mappings":";;;AAAA,6DAA0D;AAAjD,iHAAA,cAAc,OAAA;AAEvB,yCAAmD;AAA1C,sGAAA,SAAS,OAAA;AAAE,uGAAA,UAAU,OAAA;AAE9B,iDAAuD;AAA9C,4GAAA,gBAAgB,OAAA"}

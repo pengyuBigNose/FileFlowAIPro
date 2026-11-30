@@ -40,7 +40,7 @@ export function RuntimeStatusCard(): ReactElement {
       )}
 
       {state.status === 'connected' && (
-        <Descriptions column={2} bordered size="small">
+        <Descriptions column={1} bordered size="small">
           <Descriptions.Item label="Runtime">{state.info.name}</Descriptions.Item>
 
           <Descriptions.Item label="Version">{state.info.version}</Descriptions.Item>

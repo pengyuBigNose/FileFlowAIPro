@@ -1,6 +1,31 @@
-import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
+import { Card, Empty, Space, Typography } from 'antd'
+import { useWorkspaceStore } from '../workspace/store'
+import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 
 export function FilesPage(): ReactElement {
-  return <PlaceholderPage title="我的文件" description="尚未选择工作目录" />
+  const workspace = useWorkspaceStore((state) => state.workspace)
+  const load = useWorkspaceStore((state) => state.load)
+
+  useEffect(() => {
+    void load()
+  }, [load])
+  // return <PlaceholderPage title="我的文件" description="尚未选择工作目录" />
+  return (
+    <div className="page">
+      <div className="page-heading">
+        <Typography.Title level={2}>我的文件</Typography.Title>
+        <Typography.Text type="secondary">管理本地工作空间与文件资源</Typography.Text>
+      </div>
+
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <WorkspaceCard />
+        <Card title="文件列表">
+          <Empty
+            description={workspace ? '工作空间已建立，文件扫描功能尚未接入' : '请先选择工作目录'}
+          />
+        </Card>
+      </Space>
+    </div>
+  )
 }

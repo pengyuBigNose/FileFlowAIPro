@@ -6,5 +6,10 @@
 export const IPC_CHANNELS = {
   APP: {
     GET_RUNTIME_INFO: 'app:get-runtime-info'
+  },
+  WORKSPACE: {
+    SELECT_DIRECTORY: 'workspace:select-directory', // 打开目录选择器并注册工作空间
+    GET_CURRENT: 'workspace:get-current', // 获取当前工作空间信息
+    CLOSE: 'workspace:close' // 关闭当前工作空间
   }
 } as const

@@ -1,0 +1,46 @@
+'这个模块将底层 Electron IPC 调用集中封装起来。'
+
+import type { Result, Workspace } from '@fileflow/protocol'
+
+type WorkspaceAPI = Window['fileflow']['workspace']
+
+/**
+ * 统一处理 Workspace IPC 通信异常。
+ */
+async function invoke<T>(request: (api: WorkspaceAPI) => Promise<Result<T>>): Promise<Result<T>> {
+  try {
+    const api = window.fileflow?.workspace
+
+    if (!api) {
+      return {
+        success: false,
+        error: {
+          code: 'INTERNAL_ERROR',
+          message: 'Workspace IPC bridge is unavailable'
+        }
+      }
+    }
+
+    return await request(api)
+  } catch {
+    return {
+      success: false,
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to communicate with Workspace service'
+      }
+    }
+  }
+}
+
+export function selectDirectory(): Promise<Result<Workspace | null>> {
+  return invoke((api) => api.selectDirectory())
+}
+
+export function getCurrentWorkspace(): Promise<Result<Workspace | null>> {
+  return invoke((api) => api.getCurrent())
+}
+
+export function closeWorkspace(): Promise<Result<null>> {
+  return invoke((api) => api.close())
+}

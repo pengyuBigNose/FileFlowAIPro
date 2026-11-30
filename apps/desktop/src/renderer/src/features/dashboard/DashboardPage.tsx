@@ -1,4 +1,4 @@
-import { Button, Card, Col, Empty, Row, Space, Statistic, Typography } from 'antd'
+import { Alert, Button, Card, Col, Empty, Row, Space, Statistic, Typography } from 'antd'
 import type { ReactElement } from 'react'
 import {
   FileOutlined,
@@ -10,6 +10,7 @@ import {
 
 import { useAppStore } from '../../app/store'
 import { RuntimeStatusCard } from './RuntimeStatusCard'
+import { useWorkspaceStore } from '../workspace/store'
 
 const statistics = [
   {
@@ -36,6 +37,16 @@ const statistics = [
 
 export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
+  const selectDirectory = useWorkspaceStore((state) => state.selectDirectory)
+  const workspaceBusy = useWorkspaceStore((state) => state.busy)
+  const workspaceError = useWorkspaceStore((state) => state.error)
+
+  async function handleSelectDirectory(): Promise<void> {
+    const selected = await selectDirectory()
+    if (!selected) {
+      navigate('files')
+    }
+  }
 
   return (
     <div className="page">
@@ -57,7 +68,15 @@ export function DashboardPage(): ReactElement {
 
       <Card title="快速开始">
         <Space wrap>
-          <Button type="primary" icon={<FolderOpenOutlined />} onClick={() => navigate('files')}>
+          <Button
+            type="primary"
+            icon={<FolderOpenOutlined />}
+            loading={workspaceBusy === 'select'}
+            disabled={workspaceError !== null && workspaceBusy !== 'select'}
+            onClick={(): void => {
+              void handleSelectDirectory()
+            }}
+          >
             选择工作目录
           </Button>
 
@@ -70,6 +89,14 @@ export function DashboardPage(): ReactElement {
           </Button>
         </Space>
       </Card>
+      {workspaceError && (
+        <Alert
+          type="error"
+          showIcon
+          message="无法选择工作目录"
+          description={`${workspaceError.code}: ${workspaceError.message}`}
+        />
+      )}
 
       <RuntimeStatusCard />
 

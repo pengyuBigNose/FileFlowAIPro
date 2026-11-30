@@ -1,11 +1,8 @@
 '统一 IPC 请求处理器'
 
 import type { IpcMainInvokeEvent } from 'electron'
-
 import { ErrorCode, success, failure, type Result } from '@fileflow/protocol'
-
 import { toAppError } from '@fileflow/core'
-
 import { isTrustedSender } from './security'
 
 /**
@@ -43,7 +40,7 @@ type IpcHandler<T> = (event: IpcMainInvokeEvent, ...rawArgs: unknown[]) => Promi
 export function createIpcHandler<TArgs extends unknown[], TData>(
   inputSchema: Schema<TArgs>,
   outputSchema: Schema<Result<TData>>,
-  execute: (...args: TArgs) => TData | Promise<TData>
+  execute: (event: IpcMainInvokeEvent, ...args: TArgs) => TData | Promise<TData>
 ): IpcHandler<TData> {
   return async (event, ...rawArgs): Promise<Result<TData>> => {
     try {
@@ -65,8 +62,8 @@ export function createIpcHandler<TArgs extends unknown[], TData>(
         })
       }
 
-      // 3. 调用业务逻辑。
-      const data = await execute(...input.data)
+      // 3. 调用业务逻辑。将可信的 Electron Event 传递给宿主业务回调。
+      const data = await execute(event, ...input.data)
 
       // 4. 生成并校验标准响应。
       const response = outputSchema.safeParse(success(data))

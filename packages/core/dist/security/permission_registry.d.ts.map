@@ -1,0 +1,1 @@
+{"version":3,"file":"permission_registry.d.ts","sourceRoot":"","sources":["../../src/security/permission_registry.ts"],"names":[],"mappings":"AAKA;;;;GAIG;AACH,qBAAa,kBAAkB;IAC7B,OAAO,CAAC,KAAK,CAA8B;IAE3C;;OAEG;IACH,OAAO,CAAC,WAAW,EAAE,MAAM,EAAE,QAAQ,EAAE,MAAM,GAAG,IAAI;IAOpD;;OAEG;IACH,OAAO,CAAC,WAAW,EAAE,MAAM,GAAG,MAAM,GAAG,IAAI;IAQ3C;;OAEG;IACH,MAAM,IAAI,IAAI;CAGf"}
