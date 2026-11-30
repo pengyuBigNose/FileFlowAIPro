@@ -6,11 +6,9 @@ import {
   ApartmentOutlined,
   HistoryOutlined
 } from '@ant-design/icons'
+import type { ReactElement } from 'react'
 
-import {
-  navigation,
-  type PageId
-} from '../app/navigation'
+import { navigation, type PageId } from '../app/navigation'
 
 import { useAppStore } from '../app/store'
 
@@ -28,7 +26,7 @@ const menuItems = navigation.map((item) => ({
   icon: icons[item.key]
 }))
 
-export function Sidebar() {
+export function Sidebar(): ReactElement {
   const activePage = useAppStore((s) => s.activePage)
   const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const navigate = useAppStore((s) => s.navigate)

@@ -1,1 +1,14 @@
-/**/img/**
+data
+sandbox
+logs
+cache
+temp
+uploads
+downloads
+outputs
+backups
+snapshots
+workspace
+img
+node_modules
+tests

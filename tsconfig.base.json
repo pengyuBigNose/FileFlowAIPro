@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",  //JavaScript target version
+    "module": "NodeNext", // node.js module resolution
+    "moduleResolution": "NodeNext",
+
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "declaration": true, // generate .d.ts files
+    "declarationMap": true,
+    "sourceMap": true, // support source maps for debugging
+
+    "noUncheckedIndexedAccess": true, // enable strict checking for indexed access
+    "noImplicitOverride": true,
+    "noUnusedLocals": true, // enable strict checking for unused locals
+    "noUnusedParameters": true,
+
+    "noEmitOnError": true  // prevent emitting files if there are type errors
+  }
+}

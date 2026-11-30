@@ -1,0 +1,31 @@
+import { z } from 'zod';
+export declare const PROTOCOL_VERSION = 1;
+export declare const RuntimeInfoSchema: z.ZodObject<{
+    name: z.ZodString;
+    version: z.ZodString;
+    protocolVersion: z.ZodLiteral<1>;
+}, z.core.$strict>;
+export type RuntimeInfo = z.infer<typeof RuntimeInfoSchema>;
+export declare const RuntimeInfoResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    success: z.ZodLiteral<true>;
+    data: z.ZodObject<{
+        name: z.ZodString;
+        version: z.ZodString;
+        protocolVersion: z.ZodLiteral<1>;
+    }, z.core.$strict>;
+}, z.core.$strict>, z.ZodObject<{
+    success: z.ZodLiteral<false>;
+    error: z.ZodObject<{
+        code: z.ZodEnum<{
+            readonly INVALID_ARGUMENT: "INVALID_ARGUMENT";
+            readonly PERMISSION_DENIED: "PERMISSION_DENIED";
+            readonly NOT_FOUND: "NOT_FOUND";
+            readonly ALREADY_EXISTS: "ALREADY_EXISTS";
+            readonly CONFLICT: "CONFLICT";
+            readonly CANCELLED: "CANCELLED";
+            readonly INTERNAL_ERROR: "INTERNAL_ERROR";
+        }>;
+        message: z.ZodString;
+    }, z.core.$strict>;
+}, z.core.$strict>], "success">;
+//# sourceMappingURL=app.d.ts.map

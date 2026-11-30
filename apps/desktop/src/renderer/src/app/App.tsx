@@ -10,7 +10,7 @@ import { AutomationPage } from '../features/automation/AutomationPage'
 import { HistoryPage } from '../features/history/HistoryPage'
 
 import type { PageId } from './navigation'
-import type { ComponentType } from 'react'
+import type { ComponentType, ReactElement } from 'react'
 
 const pages: Record<PageId, ComponentType> = {
   dashboard: DashboardPage,
@@ -20,7 +20,7 @@ const pages: Record<PageId, ComponentType> = {
   history: HistoryPage
 }
 
-export function App() {
+export function App(): ReactElement {
   const activePage = useAppStore((s) => s.activePage)
 
   const Page = pages[activePage]

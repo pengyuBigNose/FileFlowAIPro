@@ -5,7 +5,4 @@ const desktopAPI: DesktopAPI = {
   apiVersion: 1
 }
 
-contextBridge.exposeInMainWorld(
-  'fileflow',
-  desktopAPI
-)
+contextBridge.exposeInMainWorld('fileflow', desktopAPI)

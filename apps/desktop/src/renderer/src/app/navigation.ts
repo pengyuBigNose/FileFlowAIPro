@@ -1,4 +1,4 @@
-"应用导航配置"
+'应用导航配置'
 
 export const navigation = [
   {

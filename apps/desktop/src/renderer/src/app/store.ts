@@ -1,4 +1,4 @@
-"应用全局状态管理"
+'应用全局状态管理'
 
 import { create } from 'zustand'
 import type { PageId } from './navigation'
@@ -18,11 +18,13 @@ export const useAppStore = create<AppState>((set) => ({
   activePage: 'dashboard',
   sidebarCollapsed: false,
 
-  navigate: (page) => set({
-    activePage: page
-  }),
+  navigate: (page) =>
+    set({
+      activePage: page
+    }),
 
-  toggleSidebar: () => set((state) => ({
-    sidebarCollapsed: !state.sidebarCollapsed
-  }))
+  toggleSidebar: () =>
+    set((state) => ({
+      sidebarCollapsed: !state.sidebarCollapsed
+    }))
 }))

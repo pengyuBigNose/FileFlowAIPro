@@ -1,0 +1,1 @@
+{"version":3,"file":"runtime_info.js","sourceRoot":"","sources":["../../src/runtime/runtime_info.ts"],"names":[],"mappings":"AAAA,OAAO,CAAA;;;AASP,wCAMC;AAdD,iDAI2B;AAE3B,MAAM,YAAY,GAAG,OAAO,CAAA;AAE5B,SAAgB,cAAc;IAC5B,OAAO,4BAAiB,CAAC,KAAK,CAAC;QAC7B,IAAI,EAAE,eAAe;QACrB,OAAO,EAAE,YAAY;QACrB,eAAe,EAAE,2BAAgB;KAClC,CAAC,CAAA;AACJ,CAAC"}

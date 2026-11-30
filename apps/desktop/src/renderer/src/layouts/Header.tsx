@@ -1,20 +1,16 @@
 import { Button, Layout, Space, Typography } from 'antd'
-import {
-  MenuFoldOutlined,
-  MenuUnfoldOutlined
-} from '@ant-design/icons'
+import { MenuFoldOutlined, MenuUnfoldOutlined } from '@ant-design/icons'
+import type { ReactElement } from 'react'
 
 import { navigation } from '../app/navigation'
 import { useAppStore } from '../app/store'
 
-export function Header() {
+export function Header(): ReactElement {
   const activePage = useAppStore((s) => s.activePage)
   const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
 
-  const currentPage = navigation.find(
-    (item) => item.key === activePage
-  )
+  const currentPage = navigation.find((item) => item.key === activePage)
 
   return (
     <Layout.Header className="app-header">
@@ -22,17 +18,11 @@ export function Header() {
         <Button
           type="text"
           aria-label="切换侧边栏"
-          icon={
-            collapsed
-              ? <MenuUnfoldOutlined />
-              : <MenuFoldOutlined />
-          }
+          icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
           onClick={toggleSidebar}
         />
 
-        <Typography.Text strong>
-          {currentPage?.label}
-        </Typography.Text>
+        <Typography.Text strong>{currentPage?.label}</Typography.Text>
       </Space>
 
       <Typography.Text type="secondary">

@@ -1,14 +1,5 @@
-import {
-  Button,
-  Card,
-  Col,
-  Empty,
-  Row,
-  Space,
-  Statistic,
-  Typography
-} from 'antd'
-
+import { Button, Card, Col, Empty, Row, Space, Statistic, Typography } from 'antd'
+import type { ReactElement } from 'react'
 import {
   FileOutlined,
   CopyOutlined,
@@ -42,30 +33,22 @@ const statistics = [
   }
 ]
 
-export function DashboardPage() {
+export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
 
   return (
     <div className="page">
       <div className="page-heading">
-        <Typography.Title level={2}>
-          工作台
-        </Typography.Title>
+        <Typography.Title level={2}>工作台</Typography.Title>
 
-        <Typography.Text type="secondary">
-          本地文件管理与自动化中心
-        </Typography.Text>
+        <Typography.Text type="secondary">本地文件管理与自动化中心</Typography.Text>
       </div>
 
       <Row gutter={[16, 16]}>
         {statistics.map((item) => (
           <Col key={item.title} xs={12} xl={6}>
             <Card>
-              <Statistic
-                title={item.title}
-                value={item.value}
-                prefix={item.icon}
-              />
+              <Statistic title={item.title} value={item.value} prefix={item.icon} />
             </Card>
           </Col>
         ))}
@@ -73,25 +56,15 @@ export function DashboardPage() {
 
       <Card title="快速开始">
         <Space wrap>
-          <Button
-            type="primary"
-            icon={<FolderOpenOutlined />}
-            onClick={() => navigate('files')}
-          >
+          <Button type="primary" icon={<FolderOpenOutlined />} onClick={() => navigate('files')}>
             选择工作目录
           </Button>
 
-          <Button
-            icon={<CopyOutlined />}
-            onClick={() => navigate('duplicates')}
-          >
+          <Button icon={<CopyOutlined />} onClick={() => navigate('duplicates')}>
             检测重复文件
           </Button>
 
-          <Button
-            icon={<ApartmentOutlined />}
-            onClick={() => navigate('automation')}
-          >
+          <Button icon={<ApartmentOutlined />} onClick={() => navigate('automation')}>
             创建自动化规则
           </Button>
         </Space>

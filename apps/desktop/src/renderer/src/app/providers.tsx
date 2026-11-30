@@ -1,12 +1,10 @@
-"全局 Provider 和主题配置"
+'全局 Provider 和主题配置'
 
-import type { PropsWithChildren } from 'react'
+import type { PropsWithChildren, ReactElement } from 'react'
 import { ConfigProvider } from 'antd'
 import zhCN from 'antd/locale/zh_CN'
 
-export function AppProviders({
-  children
-}: PropsWithChildren) {
+export function AppProviders({ children }: PropsWithChildren): ReactElement {
   return (
     <ConfigProvider
       locale={zhCN}
@@ -16,8 +14,7 @@ export function AppProviders({
           colorBgLayout: '#f6f8fa',
           borderRadius: 8,
           fontSize: 14,
-          fontFamily:
-            '"Segoe UI", "Microsoft YaHei", sans-serif'
+          fontFamily: '"Segoe UI", "Microsoft YaHei", sans-serif'
         }
       }}
     >

@@ -38,9 +38,7 @@ export function createMainWindow(): BrowserWindow {
   if (!app.isPackaged && rendererUrl) {
     void window.loadURL(rendererUrl)
   } else {
-    void window.loadFile(
-      join(__dirname, '../renderer/index.html')
-    )
+    void window.loadFile(join(__dirname, '../renderer/index.html'))
   }
 
   return window
