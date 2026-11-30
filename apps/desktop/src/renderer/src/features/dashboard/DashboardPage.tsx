@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons'
 
 import { useAppStore } from '../../app/store'
+import { RuntimeStatusCard } from './RuntimeStatusCard'
 
 const statistics = [
   {
@@ -69,6 +70,8 @@ export function DashboardPage(): ReactElement {
           </Button>
         </Space>
       </Card>
+
+      <RuntimeStatusCard />
 
       <Card title="最近任务">
         <Empty description="暂无任务记录" />

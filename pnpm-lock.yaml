@@ -32,6 +32,12 @@ importers:
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@44.11.6(supports-color@7.2.0))
+      '@fileflow/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@fileflow/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
       antd:
         specifier: ^6.7.2
         version: 6.7.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

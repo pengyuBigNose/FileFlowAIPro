@@ -1,4 +1,4 @@
-import type { DesktopAPI } from '../shared/desktop-api'
+import type { DesktopAPI } from '../shared/desktop_api'
 
 declare global {
   interface Window {

@@ -25,6 +25,8 @@
     "@ant-design/icons": "^6.3.4",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
+    "@fileflow/core": "workspace:*",
+    "@fileflow/protocol": "workspace:*",
     "antd": "^6.7.2",
     "zustand": "^5.1.0"
   },

@@ -1,8 +1,14 @@
 import { BrowserWindow, app } from 'electron'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 
+import { registerTrustedRenderer } from '../ipc/security'
+
+/**
+ * 创建 FileFlow AI 主窗口。
+ */
 export function createMainWindow(): BrowserWindow {
-  const window = new BrowserWindow({
+  const mainWindow = new BrowserWindow({
     title: 'FileFlow AI',
     width: 1280,
     height: 800,
@@ -21,25 +27,38 @@ export function createMainWindow(): BrowserWindow {
     }
   })
 
-  window.once('ready-to-show', () => {
-    window.show()
+  // 禁止 Renderer 任意创建新窗口。
+  mainWindow.once('ready-to-show', (): void => {
+    mainWindow.show()
   })
 
-  window.webContents.setWindowOpenHandler(() => ({
+  // 禁止 Renderer 任意创建新窗口。
+  mainWindow.webContents.setWindowOpenHandler(() => ({
     action: 'deny'
   }))
 
-  window.webContents.on('will-navigate', (event) => {
+  // 禁止网页主动导航到其他页面。
+  mainWindow.webContents.on('will-navigate', (event) => {
     event.preventDefault()
   })
 
-  const rendererUrl = process.env.ELECTRON_RENDERER_URL
+  // 开发环境使用 Vite Dev Server。
+  const devUrl = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined
+  // 生产环境使用本地 Renderer 构建产物。
+  const rendererUrl = devUrl
+    ? new URL(devUrl).href
+    : pathToFileURL(join(__dirname, '../renderer/index.html')).href
 
-  if (!app.isPackaged && rendererUrl) {
-    void window.loadURL(rendererUrl)
-  } else {
-    void window.loadFile(join(__dirname, '../renderer/index.html'))
-  }
+  // 必须在加载页面之前建立信任关系。
+  registerTrustedRenderer(mainWindow.webContents, rendererUrl)
 
-  return window
+  void mainWindow.loadURL(rendererUrl).catch((error: unknown): void => {
+    console.error('[FileFlow] Failed to load renderer', error)
+
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.destroy()
+    }
+  })
+
+  return mainWindow
 }
