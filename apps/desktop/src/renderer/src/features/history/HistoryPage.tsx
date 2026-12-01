@@ -1,6 +1,12 @@
-import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
+'历史操作页面'
+
 import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
 
 export function HistoryPage(): ReactElement {
-  return <PlaceholderPage title="操作历史" description="暂无操作记录" />
+  const { t } = useTranslation(['navigation', 'history'])
+
+  return <PlaceholderPage title={t('history')} description={t('history:empty')} />
 }

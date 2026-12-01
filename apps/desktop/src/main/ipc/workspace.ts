@@ -7,9 +7,12 @@ import {
   WorkspaceCloseResultSchema,
   type Workspace
 } from '@fileflow/protocol'
+import { translateNative } from '@fileflow/i18n'
+
 import { IPC_CHANNELS } from '../../shared/channels'
 import { createIpcHandler } from './handler'
 import { isTrustedSender } from './security'
+import { getSettingsSnapshot } from '../settings/settings_service'
 
 /**
  * 当前 Main Process 唯一的 Workspace Manager。
@@ -36,14 +39,12 @@ async function selectDirectory(event: IpcMainInvokeEvent): Promise<Workspace | n
 
   try {
     const current = workspaceManager.getCurrent()
+    const language = getSettingsSnapshot().resolvedLanguage
 
     const result = await dialog.showOpenDialog(owner, {
-      title: '选择 FileFlow 工作目录',
-
-      buttonLabel: '选择目录',
-
+      title: translateNative(language, 'selectDirectory'),
+      buttonLabel: translateNative(language, 'selectButton'),
       properties: ['openDirectory'],
-
       defaultPath: current?.rootPath
     })
 

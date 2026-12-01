@@ -1,0 +1,123 @@
+{
+  "common": {
+    "confirm": "确认",
+    "cancel": "取消",
+    "close": "关闭",
+    "refresh": "刷新",
+    "loading": "正在加载...",
+    "retry": "重试",
+    "system": "跟随系统",
+    "localMode": "本地模式"
+  },
+  "navigation": {
+    "dashboard": "工作台",
+    "files": "我的文件",
+    "duplicates": "重复文件",
+    "automation": "自动化",
+    "history": "操作历史",
+    "settings": "设置"
+  },
+  "dashboard": {
+    "title": "工作台",
+    "description": "本地文件管理与自动化中心",
+    "totalFiles": "文件总数",
+    "duplicateFiles": "重复文件",
+    "workflows": "自动化规则",
+    "completedTasks": "已执行任务",
+    "quickStart": "快速开始",
+    "findDuplicates": "检测重复文件",
+    "createWorkflow": "创建自动化规则",
+    "recentTasks": "最近任务",
+    "noTasks": "暂无任务记录"
+  },
+  "workspace": {
+    "title": "当前工作空间",
+    "select": "选择工作目录",
+    "switch": "切换工作目录",
+    "close": "关闭工作空间",
+    "name": "工作空间",
+    "rootPath": "根目录",
+    "id": "工作空间 ID",
+    "createdAt": "创建时间",
+    "authorization": "授权记录",
+    "authorized": "当前会话已授权",
+    "storageMode": "存储模式",
+    "memory": "内存",
+    "empty": "尚未选择工作目录",
+    "closeConfirm": "关闭当前工作空间？",
+    "closeDescription": "这将撤销本次会话授权，不会删除任何文件。",
+    "error": "工作空间操作失败",
+    "reload": "重新查询"
+  },
+  "files": {
+    "title": "我的文件",
+    "description": "管理本地工作空间与文件资源",
+    "list": "文件列表",
+    "empty": "请先选择工作目录",
+    "notScanned": "工作空间已建立，文件扫描功能尚未接入"
+  },
+  "runtime": {
+    "title": "核心运行时信息",
+    "name": "运行时",
+    "version": "版本",
+    "protocolVersion": "协议版本",
+    "ipcStatus": "IPC 状态",
+    "executionMode": "执行模式",
+    "connected": "核心已连接",
+    "connecting": "正在连接核心...",
+    "disconnected": "核心连接失败",
+    "local": "本地"
+  },
+  "duplicates": {
+    "empty": "尚未执行重复文件检测"
+  },
+  "automation": {
+    "empty": "暂无自动化规则"
+  },
+  "history": {
+    "empty": "暂无操作记录"
+  },
+  "settings": {
+    "title": "设置",
+    "description": "管理 FileFlow AI 的应用偏好",
+    "general": "常规",
+    "appearance": "外观",
+    "about": "关于",
+    "language": "界面语言",
+    "languageDescription": "选择 FileFlow AI 的显示语言",
+    "theme": "颜色主题",
+    "themeDescription": "选择应用程序的外观模式",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "reset": "恢复默认设置",
+    "resetDescription": "仅恢复语言和主题，不会删除文件或工作空间。",
+    "resetConfirm": "确认恢复默认设置？",
+    "savedLocally": "设置保存在本地",
+    "saveError": "应用设置读取或更新失败",
+    "productDescription": "本地文件 Agent 可靠执行与自动化平台"
+  },
+  "native": {
+    "selectDirectory": "选择 FileFlow 工作目录",
+    "selectButton": "选择目录",
+    "file": "文件",
+    "edit": "编辑",
+    "view": "视图",
+    "quit": "退出",
+    "cut": "剪切",
+    "copy": "复制",
+    "paste": "粘贴",
+    "selectAll": "全选",
+    "reload": "重新加载",
+    "developerTools": "开发者工具"
+  },
+  "errors": {
+    "INVALID_ARGUMENT": "参数不合法",
+    "PERMISSION_DENIED": "没有访问权限",
+    "NOT_FOUND": "目标不存在",
+    "ALREADY_EXISTS": "目标已存在",
+    "CONFLICT": "操作发生冲突",
+    "CANCELLED": "操作已取消",
+    "INTERNAL_ERROR": "系统内部错误"
+  }
+}

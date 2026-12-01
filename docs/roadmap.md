@@ -114,47 +114,59 @@
 
 ### Sprint 03.2 — Internationalization (i18n)
 
-- [ ] i18next 国际化基础设施
-- [ ] react-i18next React 集成
-- [ ] zh-CN 简体中文翻译资源
-- [ ] en-US 英文翻译资源
-- [ ] Translation Key 类型约束
-- [ ] Translation Fallback 翻译回退
-- [ ] Language Switcher 语言切换组件
-- [ ] Header 国际化
-- [ ] Sidebar 国际化
-- [ ] Dashboard 国际化
-- [ ] FilesPage 国际化
-- [ ] Workspace 国际化
-- [ ] Duplicates 国际化
-- [ ] Automation 国际化
-- [ ] History 国际化
-- [ ] Runtime Status 国际化
-- [ ] ErrorCode 错误提示国际化
-- [ ] Ant Design Locale 动态切换
-- [ ] Electron 原生对话框自定义文案国际化
-- [ ] 日期、时间及数字本地化
-- [ ] SQLite 语言偏好持久化
-- [ ] 重启恢复语言设置
-- [ ] 翻译资源完整性测试
-- [ ] 中英文界面布局测试
+> 状态：核心完成
+
+- [x] 独立 @fileflow/i18n 公共包
+- [x] i18next 国际化引擎
+- [x] react-i18next React 集成
+- [x] zh-CN 简体中文语言资源
+- [x] en-US 英文语言资源
+- [x] Namespace 模块化语言资源
+- [x] TypeScript 翻译 Key 类型约束
+- [x] Translation Fallback 语言回退
+- [x] Language Switcher 语言切换组件
+- [x] Header 国际化
+- [x] Sidebar 国际化
+- [x] Dashboard 国际化
+- [x] Workspace 国际化
+- [x] FilesPage 国际化
+- [x] Duplicates 国际化
+- [x] Automation 国际化
+- [x] History 国际化
+- [x] RuntimeStatusCard 国际化
+- [x] Settings 国际化
+- [x] Ant Design Locale 同步
+- [ ] Electron Menu 国际化最终验收
+- [ ] Native Dialog 国际化最终验收
+- [ ] 国际化自动化测试最终验收
 
 ### Sprint 03.3 — Application Settings
 
-- [ ] Settings 设置页面
-- [ ] Local Profile 默认本地用户配置
-- [ ] General 通用设置
-- [ ] Language 语言设置
-- [ ] Appearance 外观设置
-- [ ] Light / Dark / System 主题模式
-- [ ] Workspace 工作空间设置
-- [ ] Privacy 隐私设置
-- [ ] Security 安全设置
-- [ ] Storage 数据存储设置
-- [ ] 默认工作空间恢复策略
-- [ ] 设置持久化
-- [ ] 恢复默认设置
-- [ ] 应用版本与 About 页面
+> 状态：核心完成
+
+- [x] Settings Protocol
+- [x] Settings Schema
+- [x] Settings Storage
+- [x] Settings Service
+- [x] Settings IPC
+- [x] Settings Preload API
+- [x] Settings Zustand Store
+- [x] SettingsPage 设置页面
+- [x] General 常规设置
+- [x] Appearance 外观设置
+- [x] About 关于页面
+- [x] Light Theme 浅色主题
+- [x] Dark Theme 深色主题
+- [x] System Theme 跟随系统主题
+- [x] Design Tokens 统一设计令牌
+- [x] 全局 CSS 主题适配
+- [x] 语言设置 JSON 持久化
+- [x] 主题设置 JSON 持久化
+- [x] 应用启动时恢复设置
+- [x] 恢复默认设置
+- [x] 深浅色主题界面验收
+- [ ] Settings 自动化测试最终验收
+- [ ] Production Build 生产构建验收
 
 ### Sprint 04 — Security & Path Guard
 

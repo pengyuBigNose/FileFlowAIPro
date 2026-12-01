@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { Result, RuntimeInfo, Workspace } from '@fileflow/protocol'
+import type {
+  Result,
+  RuntimeInfo,
+  Workspace,
+  AppSettings,
+  SettingsSnapshot
+} from '@fileflow/protocol'
 import type { DesktopAPI } from '../shared/desktop_api'
 import { IPC_CHANNELS } from '../shared/channels'
 
@@ -14,6 +20,7 @@ const desktopAPI: DesktopAPI = {
       return ipcRenderer.invoke(IPC_CHANNELS.APP.GET_RUNTIME_INFO) as Promise<Result<RuntimeInfo>>
     }
   },
+
   workspace: {
     selectDirectory(): Promise<Result<Workspace | null>> {
       return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.SELECT_DIRECTORY) as Promise<
@@ -27,6 +34,17 @@ const desktopAPI: DesktopAPI = {
     },
     close(): Promise<Result<null>> {
       return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.CLOSE) as Promise<Result<null>>
+    }
+  },
+
+  settings: {
+    get(): Promise<Result<SettingsSnapshot>> {
+      return ipcRenderer.invoke(IPC_CHANNELS.SETTINGS.GET) as Promise<Result<SettingsSnapshot>>
+    },
+    update(preferences: AppSettings): Promise<Result<SettingsSnapshot>> {
+      return ipcRenderer.invoke(IPC_CHANNELS.SETTINGS.UPDATE, preferences) as Promise<
+        Result<SettingsSnapshot>
+      >
     }
   }
 }

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react'
 import { Alert, Button, Card, Descriptions, Empty, Popconfirm, Space, Tag, Typography } from 'antd'
 import { FolderOpenOutlined, FolderOutlined, CloseCircleOutlined } from '@ant-design/icons'
+import { useTranslation } from 'react-i18next'
 import { useWorkspaceStore } from '../store'
 
 export function WorkspaceCard(): ReactElement {
@@ -10,12 +11,15 @@ export function WorkspaceCard(): ReactElement {
   const selectDirectory = useWorkspaceStore((state) => state.selectDirectory)
   const closeWorkspace = useWorkspaceStore((state) => state.closeWorkspace)
   const load = useWorkspaceStore((state) => state.load)
+
+  const { t, i18n } = useTranslation(['workspace', 'common', 'errors'])
+
   return (
     <Card
       title={
         <Space>
           <FolderOutlined />
-          <span>当前工作空间</span>
+          <span>{t('title')}</span>
         </Space>
       }
       loading={busy === 'load'}
@@ -25,8 +29,8 @@ export function WorkspaceCard(): ReactElement {
           <Alert
             type="error"
             showIcon
-            message="工作空间操作失败"
-            description={`${error.code}: ${error.message}`}
+            message={t('error')}
+            description={t(`errors:${error.code}`)}
             action={
               <Button
                 size="small"
@@ -35,14 +39,14 @@ export function WorkspaceCard(): ReactElement {
                   void load()
                 }}
               >
-                重新查询
+                {t('reload')}
               </Button>
             }
           />
         )}
 
         {!workspace && (
-          <Empty description="尚未选择工作目录">
+          <Empty description={t('empty')}>
             <Button
               type="primary"
               icon={<FolderOpenOutlined />}
@@ -52,7 +56,7 @@ export function WorkspaceCard(): ReactElement {
                 void selectDirectory()
               }}
             >
-              选择工作目录
+              {t('select')}
             </Button>
           </Empty>
         )}
@@ -60,31 +64,34 @@ export function WorkspaceCard(): ReactElement {
         {workspace && (
           <>
             <Descriptions column={1} bordered size="small">
-              <Descriptions.Item label="工作空间">
+              <Descriptions.Item label={t('name')}>
                 <Typography.Text strong>{workspace.name}</Typography.Text>
               </Descriptions.Item>
 
-              <Descriptions.Item label="根目录">
+              <Descriptions.Item label={t('rootPath')}>
                 <Typography.Text copyable style={{ overflowWrap: 'anywhere' }}>
                   {workspace.rootPath}
                 </Typography.Text>
               </Descriptions.Item>
 
-              <Descriptions.Item label="Workspace ID">
+              <Descriptions.Item label={t('id')}>
                 <Typography.Text copyable style={{ overflowWrap: 'anywhere' }}>
                   {workspace.id}
                 </Typography.Text>
               </Descriptions.Item>
 
-              <Descriptions.Item label="创建时间">
-                {new Date(workspace.createdAt).toLocaleString()}
+              <Descriptions.Item label={t('createdAt')}>
+                {new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+                  dateStyle: 'medium',
+                  timeStyle: 'short'
+                }).format(new Date(workspace.createdAt))}
               </Descriptions.Item>
 
-              <Descriptions.Item label="授权记录">
+              <Descriptions.Item label={t('authorization')}>
                 <Tag color="success">当前会话已授权</Tag>
               </Descriptions.Item>
 
-              <Descriptions.Item label="存储模式">内存</Descriptions.Item>
+              <Descriptions.Item label={t('storageMode')}>{t('memory')}</Descriptions.Item>
             </Descriptions>
 
             <Space wrap>
@@ -97,14 +104,14 @@ export function WorkspaceCard(): ReactElement {
                   void selectDirectory()
                 }}
               >
-                切换工作目录
+                {t('switch')}
               </Button>
 
               <Popconfirm
-                title="关闭当前工作空间？"
-                description="这将撤销本次会话授权，不会删除任何文件。"
-                okText="确认关闭"
-                cancelText="取消"
+                title={t('closeConfirm')}
+                description={t('closeDescription')}
+                okText={t('common:confirm')}
+                cancelText={t('common:cancel')}
                 onConfirm={closeWorkspace}
               >
                 <Button
@@ -113,7 +120,7 @@ export function WorkspaceCard(): ReactElement {
                   loading={busy === 'close'}
                   disabled={busy !== null}
                 >
-                  关闭工作空间
+                  {t('close')}
                 </Button>
               </Popconfirm>
             </Space>

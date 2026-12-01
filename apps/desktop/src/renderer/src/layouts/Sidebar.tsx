@@ -4,39 +4,45 @@ import {
   FolderOpenOutlined,
   CopyOutlined,
   ApartmentOutlined,
-  HistoryOutlined
+  HistoryOutlined,
+  SettingOutlined
 } from '@ant-design/icons'
 import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
 
 import { navigation, type PageId } from '../app/navigation'
 
 import { useAppStore } from '../app/store'
+import { useThemeMode } from '../shared/hooks/useThemeMode'
 
 const icons = {
   dashboard: <DashboardOutlined />,
   files: <FolderOpenOutlined />,
   duplicates: <CopyOutlined />,
   automation: <ApartmentOutlined />,
-  history: <HistoryOutlined />
+  history: <HistoryOutlined />,
+  settings: <SettingOutlined />
 }
-
-const menuItems = navigation.map((item) => ({
-  key: item.key,
-  label: item.label,
-  icon: icons[item.key]
-}))
 
 export function Sidebar(): ReactElement {
   const activePage = useAppStore((s) => s.activePage)
   const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const navigate = useAppStore((s) => s.navigate)
+  const themeMode = useThemeMode()
+  const { t } = useTranslation(['navigation', 'common'])
+
+  const menuItems = navigation.map((item) => ({
+    key: item.key,
+    label: t(item.key),
+    icon: icons[item.key]
+  }))
 
   return (
     <Layout.Sider
       width={220}
       collapsedWidth={64}
       collapsed={collapsed}
-      theme="light"
+      theme={themeMode}
       className="app-sidebar"
     >
       <div className="app-logo">
@@ -50,6 +56,7 @@ export function Sidebar(): ReactElement {
         items={menuItems}
         onClick={({ key }) => navigate(key as PageId)}
         style={{ borderInlineEnd: 0 }}
+        theme={themeMode}
       />
 
       <div className="sidebar-footer">

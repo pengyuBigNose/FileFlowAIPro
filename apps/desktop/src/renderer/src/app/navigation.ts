@@ -20,6 +20,10 @@ export const navigation = [
   {
     key: 'history',
     label: '操作历史'
+  },
+  {
+    key: 'settings',
+    label: '设置'
   }
 ] as const
 

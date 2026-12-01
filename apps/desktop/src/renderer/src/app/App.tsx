@@ -8,6 +8,7 @@ import { FilesPage } from '../features/files/FilesPage'
 import { DuplicatesPage } from '../features/duplicates/DuplicatesPage'
 import { AutomationPage } from '../features/automation/AutomationPage'
 import { HistoryPage } from '../features/history/HistoryPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 
 import type { PageId } from './navigation'
 import type { ComponentType, ReactElement } from 'react'
@@ -17,7 +18,8 @@ const pages: Record<PageId, ComponentType> = {
   files: FilesPage,
   duplicates: DuplicatesPage,
   automation: AutomationPage,
-  history: HistoryPage
+  history: HistoryPage,
+  settings: SettingsPage
 }
 
 export function App(): ReactElement {

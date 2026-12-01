@@ -1,0 +1,123 @@
+{
+  "common": {
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "close": "Close",
+    "refresh": "Refresh",
+    "loading": "Loading...",
+    "retry": "Retry",
+    "system": "System",
+    "localMode": "Local Mode"
+  },
+  "navigation": {
+    "dashboard": "Dashboard",
+    "files": "My Files",
+    "duplicates": "Duplicates",
+    "automation": "Automation",
+    "history": "History",
+    "settings": "Settings"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "description": "Local file management and automation",
+    "totalFiles": "Total Files",
+    "duplicateFiles": "Duplicate Files",
+    "workflows": "Workflows",
+    "completedTasks": "Completed Tasks",
+    "quickStart": "Quick Start",
+    "findDuplicates": "Find Duplicates",
+    "createWorkflow": "Create Workflow",
+    "recentTasks": "Recent Tasks",
+    "noTasks": "No recent tasks"
+  },
+  "workspace": {
+    "title": "Current Workspace",
+    "select": "Open Workspace",
+    "switch": "Switch Workspace",
+    "close": "Close Workspace",
+    "name": "Workspace",
+    "rootPath": "Root Directory",
+    "id": "Workspace ID",
+    "createdAt": "Created At",
+    "authorization": "Authorization",
+    "authorized": "Authorized for this session",
+    "storageMode": "Storage Mode",
+    "memory": "In Memory",
+    "empty": "No workspace selected",
+    "closeConfirm": "Close the current workspace?",
+    "closeDescription": "This revokes session authorization without deleting any files.",
+    "error": "Workspace operation failed",
+    "reload": "Reload"
+  },
+  "files": {
+    "title": "My Files",
+    "description": "Manage local workspaces and file resources",
+    "list": "File List",
+    "empty": "Please select a workspace first",
+    "notScanned": "Workspace is ready. File scanning is not available yet."
+  },
+  "runtime": {
+    "title": "Runtime Information",
+    "name": "Runtime",
+    "version": "Version",
+    "protocolVersion": "Protocol Version",
+    "ipcStatus": "IPC Status",
+    "executionMode": "Execution Mode",
+    "connected": "Core Connected",
+    "connecting": "Connecting to Core...",
+    "disconnected": "Core Disconnected",
+    "local": "Local"
+  },
+  "duplicates": {
+    "empty": "No duplicate scan performed"
+  },
+  "automation": {
+    "empty": "No workflows"
+  },
+  "history": {
+    "empty": "No operation history"
+  },
+  "settings": {
+    "title": "Settings",
+    "description": "Manage your FileFlow AI preferences",
+    "general": "General",
+    "appearance": "Appearance",
+    "about": "About",
+    "language": "Display Language",
+    "languageDescription": "Choose the display language for FileFlow AI",
+    "theme": "Color Theme",
+    "themeDescription": "Choose the appearance of the application",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "reset": "Reset Preferences",
+    "resetDescription": "Reset language and theme without deleting files or workspaces.",
+    "resetConfirm": "Restore default preferences?",
+    "savedLocally": "Preferences are stored locally",
+    "saveError": "Failed to read or update application settings",
+    "productDescription": "Reliable local file agent and automation platform"
+  },
+  "native": {
+    "selectDirectory": "Select FileFlow Workspace",
+    "selectButton": "Select Folder",
+    "file": "File",
+    "edit": "Edit",
+    "view": "View",
+    "quit": "Quit",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select All",
+    "reload": "Reload",
+    "developerTools": "Developer Tools"
+  },
+  "errors": {
+    "INVALID_ARGUMENT": "Invalid argument",
+    "PERMISSION_DENIED": "Permission denied",
+    "NOT_FOUND": "Target not found",
+    "ALREADY_EXISTS": "Target already exists",
+    "CONFLICT": "Operation conflict",
+    "CANCELLED": "Operation cancelled",
+    "INTERNAL_ERROR": "Internal system error"
+  }
+}

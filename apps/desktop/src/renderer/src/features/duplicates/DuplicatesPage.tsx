@@ -1,6 +1,12 @@
-import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
+'重复文件页面'
+
 import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
 
 export function DuplicatesPage(): ReactElement {
-  return <PlaceholderPage title="重复文件" description="尚未执行重复文件检测" />
+  const { t } = useTranslation(['navigation', 'duplicates'])
+
+  return <PlaceholderPage title={t('duplicates')} description={t('duplicates:empty')} />
 }

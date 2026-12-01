@@ -7,39 +7,41 @@ import {
   CheckCircleOutlined,
   FolderOpenOutlined
 } from '@ant-design/icons'
+import { useTranslation } from 'react-i18next'
 
 import { useAppStore } from '../../app/store'
 import { RuntimeStatusCard } from './RuntimeStatusCard'
 import { useWorkspaceStore } from '../workspace/store'
-
-const statistics = [
-  {
-    title: '文件总数',
-    icon: <FileOutlined />,
-    value: 0
-  },
-  {
-    title: '重复文件',
-    icon: <CopyOutlined />,
-    value: 0
-  },
-  {
-    title: '自动化规则',
-    icon: <ApartmentOutlined />,
-    value: 0
-  },
-  {
-    title: '已执行任务',
-    icon: <CheckCircleOutlined />,
-    value: 0
-  }
-]
 
 export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
   const selectDirectory = useWorkspaceStore((state) => state.selectDirectory)
   const workspaceBusy = useWorkspaceStore((state) => state.busy)
   const workspaceError = useWorkspaceStore((state) => state.error)
+  const { t } = useTranslation(['dashboard', 'workspace', 'errors'])
+
+  const statistics = [
+    {
+      title: t('totalFiles'),
+      icon: <FileOutlined />,
+      value: 0
+    },
+    {
+      title: t('duplicateFiles'),
+      icon: <CopyOutlined />,
+      value: 0
+    },
+    {
+      title: t('workflows'),
+      icon: <ApartmentOutlined />,
+      value: 0
+    },
+    {
+      title: t('completedTasks'),
+      icon: <CheckCircleOutlined />,
+      value: 0
+    }
+  ]
 
   async function handleSelectDirectory(): Promise<void> {
     const selected = await selectDirectory()
@@ -51,9 +53,9 @@ export function DashboardPage(): ReactElement {
   return (
     <div className="page">
       <div className="page-heading">
-        <Typography.Title level={2}>工作台</Typography.Title>
+        <Typography.Title level={2}>{t('title')}</Typography.Title>
 
-        <Typography.Text type="secondary">本地文件管理与自动化中心</Typography.Text>
+        <Typography.Text type="secondary">{t('description')}</Typography.Text>
       </div>
 
       <Row gutter={[16, 16]}>
@@ -66,7 +68,7 @@ export function DashboardPage(): ReactElement {
         ))}
       </Row>
 
-      <Card title="快速开始">
+      <Card title={t('quickStart')}>
         <Space wrap>
           <Button
             type="primary"
@@ -77,15 +79,15 @@ export function DashboardPage(): ReactElement {
               void handleSelectDirectory()
             }}
           >
-            选择工作目录
+            {t('workspace:select')}
           </Button>
 
           <Button icon={<CopyOutlined />} onClick={() => navigate('duplicates')}>
-            检测重复文件
+            {t('findDuplicates')}
           </Button>
 
           <Button icon={<ApartmentOutlined />} onClick={() => navigate('automation')}>
-            创建自动化规则
+            {t('createWorkflow')}
           </Button>
         </Space>
       </Card>
@@ -100,8 +102,8 @@ export function DashboardPage(): ReactElement {
 
       <RuntimeStatusCard />
 
-      <Card title="最近任务">
-        <Empty description="暂无任务记录" />
+      <Card title={t('recentTasks')}>
+        <Empty description={t('noTasks')} />
       </Card>
     </div>
   )

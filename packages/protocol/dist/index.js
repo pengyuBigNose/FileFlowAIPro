@@ -18,4 +18,5 @@ __exportStar(require("./errors.js"), exports);
 __exportStar(require("./common.js"), exports);
 __exportStar(require("./app.js"), exports);
 __exportStar(require("./workspace.js"), exports);
+__exportStar(require("./settings.js"), exports);
 //# sourceMappingURL=index.js.map

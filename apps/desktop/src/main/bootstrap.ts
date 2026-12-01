@@ -8,11 +8,11 @@ import { registerIpcHandlers } from './ipc'
 export async function bootstrap(): Promise<void> {
   await app.whenReady()
 
-  app.setAppUserModelId('com.fileflow.ai')
+  app.setAppUserModelId('com.fileflow.ai') // 设置 Windows 平台的 AppUserModelId，确保通知和任务栏图标正常工作。
 
-  registerIpcHandlers()
+  registerIpcHandlers() // 注册 IPC Handler
 
-  createMainWindow()
+  createMainWindow() // 创建主窗口
 
   app.on('activate', (): void => {
     if (BrowserWindow.getAllWindows().length === 0) {

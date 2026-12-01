@@ -1,9 +1,12 @@
 import { useEffect, type ReactElement } from 'react'
 import { Card, Empty, Space, Typography } from 'antd'
+import { useTranslation } from 'react-i18next'
+
 import { useWorkspaceStore } from '../workspace/store'
 import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 
 export function FilesPage(): ReactElement {
+  const { t } = useTranslation('files')
   const workspace = useWorkspaceStore((state) => state.workspace)
   const load = useWorkspaceStore((state) => state.load)
 
@@ -14,16 +17,14 @@ export function FilesPage(): ReactElement {
   return (
     <div className="page">
       <div className="page-heading">
-        <Typography.Title level={2}>我的文件</Typography.Title>
-        <Typography.Text type="secondary">管理本地工作空间与文件资源</Typography.Text>
+        <Typography.Title level={2}>{t('title')}</Typography.Title>
+        <Typography.Text type="secondary">{t('description')}</Typography.Text>
       </div>
 
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <WorkspaceCard />
         <Card title="文件列表">
-          <Empty
-            description={workspace ? '工作空间已建立，文件扫描功能尚未接入' : '请先选择工作目录'}
-          />
+          <Empty description={workspace ? t('notScanned') : t('empty')} />
         </Card>
       </Space>
     </div>

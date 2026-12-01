@@ -1,6 +1,12 @@
-import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
+'自动化操作页面'
+
 import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { PlaceholderPage } from '../../shared/components/PlaceholderPage'
 
 export function AutomationPage(): ReactElement {
-  return <PlaceholderPage title="自动化" description="暂无自动化规则" />
+  const { t } = useTranslation(['navigation', 'automation'])
+
+  return <PlaceholderPage title={t('automation')} description={t('automation:empty')} />
 }

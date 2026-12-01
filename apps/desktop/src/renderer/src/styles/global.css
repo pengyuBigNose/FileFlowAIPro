@@ -1,10 +1,72 @@
+/* ==================================================
+   FileFlow AI Design Tokens
+   ================================================== */
+
 :root {
-  --app-background: #f6f8fa;
-  --app-surface: #ffffff;
-  --app-border: #e5e7eb;
-  --app-primary: #2563eb;
-  --app-text-secondary: #64748b;
+  --ff-bg: #f5f7fa;
+  --ff-surface: #ffffff;
+  --ff-surface-elevated: #ffffff;
+
+  --ff-border: #e5e7eb;
+
+  --ff-text: #172033;
+  --ff-text-secondary: #64748b;
+
+  --ff-primary: #2563eb;
+  --ff-hover: #f0f5ff;
+  --ff-selected: #e8f1ff;
+
+  --ff-success: #16a34a;
+  --ff-warning: #d97706;
+  --ff-error: #dc2626;
+
+  --ff-scrollbar: #cbd5e1;
+
+  /* Layout */
+  --ff-header-height: 56px;
+  --ff-logo-height: 68px;
+  --ff-content-padding: 24px;
+
+  /* Compatibility aliases */
+  --app-background: var(--ff-bg);
+  --app-surface: var(--ff-surface);
+  --app-border: var(--ff-border);
+  --app-primary: var(--ff-primary);
+  --app-text-secondary: var(--ff-text-secondary);
+
+  color-scheme: light;
 }
+
+/* ==================================================
+   Dark Theme
+   ================================================== */
+
+:root[data-theme='dark'] {
+  --ff-bg: #141414;
+  --ff-surface: #1f1f1f;
+  --ff-surface-elevated: #262626;
+
+  --ff-border: #303030;
+
+  --ff-text: #e8e8e8;
+  --ff-text-secondary: #a6a6a6;
+
+  --ff-primary: #6695ff;
+  --ff-hover: #252b36;
+  --ff-selected: #253858;
+
+  --ff-success: #4ade80;
+  --ff-warning: #fbbf24;
+  --ff-error: #f87171;
+
+  --ff-scrollbar: #484848;
+
+  color-scheme: dark;
+}
+
+/* ==================================================
+   Global Reset
+   ================================================== */
 
 * {
   box-sizing: border-box;
@@ -20,20 +82,36 @@ body,
 }
 
 body {
-  font-family:
-    'Segoe UI',
-    'Microsoft YaHei',
-    sans-serif;
-  background: var(--app-background);
+  font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+
+  background: var(--ff-bg);
+  color: var(--ff-text);
 }
+
+#root {
+  min-height: 100vh;
+  background: var(--ff-bg);
+}
+
+/* ==================================================
+   Application Shell
+   ================================================== */
 
 .app-shell {
   height: 100vh;
   overflow: hidden;
+
+  background: var(--ff-bg);
+  color: var(--ff-text);
 }
 
+/* ==================================================
+   Sidebar
+   ================================================== */
+
 .app-sidebar {
-  border-right: 1px solid var(--app-border);
+  background: var(--ff-surface);
+  border-right: 1px solid var(--ff-border);
 }
 
 .app-sidebar .ant-layout-sider-children {
@@ -41,15 +119,26 @@ body {
   flex-direction: column;
 }
 
+/* Remove Ant Design's default navy background. */
+.app-sidebar .ant-menu {
+  background: transparent;
+  border-inline-end: none;
+}
+
 .app-logo {
   display: flex;
   align-items: center;
   justify-content: center;
+
   gap: 10px;
-  height: 68px;
-  color: var(--app-primary);
+
+  height: var(--ff-logo-height);
+
+  color: var(--ff-primary);
+
   font-size: 19px;
   font-weight: 600;
+
   white-space: nowrap;
 }
 
@@ -57,50 +146,150 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+
   gap: 8px;
+
   margin-top: auto;
   padding: 20px 8px;
-  color: var(--app-text-secondary);
+
+  color: var(--ff-text-secondary);
   font-size: 12px;
 }
 
 .status-dot {
   width: 7px;
   height: 7px;
+
+  flex-shrink: 0;
+
   border-radius: 50%;
-  background: #16a34a;
+  background: var(--ff-success);
 }
+
+/* ==================================================
+   Main Layout
+   ================================================== */
 
 .app-main {
   min-width: 0;
   overflow: hidden;
+
+  background: var(--ff-bg);
 }
+
+/* ==================================================
+   Header
+   ================================================== */
 
 .app-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 56px;
+
+  gap: 16px;
+
+  height: var(--ff-header-height);
   padding: 0 20px;
-  background: var(--app-surface);
-  border-bottom: 1px solid var(--app-border);
+
+  background: var(--ff-surface);
+  color: var(--ff-text);
+
+  border-bottom: 1px solid var(--ff-border);
 }
 
+/* ==================================================
+   Content
+   ================================================== */
+
 .app-content {
+  min-width: 0;
   min-height: 0;
-  padding: 24px;
+
+  padding: var(--ff-content-padding);
+
+  overflow-x: hidden;
   overflow-y: auto;
-  background: var(--app-background);
+
+  background: var(--ff-bg);
+  color: var(--ff-text);
 }
+
+/* ==================================================
+   Page Layout
+   ================================================== */
 
 .page {
   display: flex;
   flex-direction: column;
+
   gap: 20px;
+
+  width: 100%;
+  min-width: 0;
   max-width: 1600px;
+
   margin: 0 auto;
+}
+
+.page-heading {
+  color: var(--ff-text);
 }
 
 .page-heading h2 {
   margin: 0 0 6px;
+}
+
+/* ==================================================
+   Settings Page
+   ================================================== */
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 24px;
+
+  flex-wrap: wrap;
+}
+
+.settings-row .ant-typography {
+  margin-bottom: 0;
+}
+
+/* ==================================================
+   Scrollbar
+   ================================================== */
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ff-scrollbar);
+  border-radius: 8px;
+}
+
+/* ==================================================
+   Responsive Layout
+   ================================================== */
+
+@media (max-width: 1000px) {
+  :root {
+    --ff-content-padding: 16px;
+  }
+
+  .settings-row {
+    gap: 16px;
+  }
+
+  .app-header {
+    gap: 8px;
+    padding: 0 12px;
+  }
 }
