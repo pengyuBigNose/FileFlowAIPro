@@ -1,6 +1,6 @@
 '这个模块将底层 Electron IPC 调用集中封装起来。'
 
-import type { Result, Workspace } from '@fileflow/protocol'
+import type { Result, WorkspaceSnapshot, WorkspaceSelection } from '@fileflow/protocol'
 
 type WorkspaceAPI = Window['fileflow']['workspace']
 
@@ -27,20 +27,24 @@ async function invoke<T>(request: (api: WorkspaceAPI) => Promise<Result<T>>): Pr
       success: false,
       error: {
         code: 'INTERNAL_ERROR',
-        message: 'Failed to communicate with Workspace service'
+        message: 'Workspace IPC request failed'
       }
     }
   }
 }
 
-export function selectDirectory(): Promise<Result<Workspace | null>> {
+export function selectDirectory(): Promise<Result<WorkspaceSelection>> {
   return invoke((api) => api.selectDirectory())
 }
 
-export function getCurrentWorkspace(): Promise<Result<Workspace | null>> {
+export function openRecentWorkspace(id: string): Promise<Result<WorkspaceSelection>> {
+  return invoke((api) => api.openRecent(id))
+}
+
+export function getCurrentWorkspace(): Promise<Result<WorkspaceSnapshot>> {
   return invoke((api) => api.getCurrent())
 }
 
-export function closeWorkspace(): Promise<Result<null>> {
+export function closeWorkspace(): Promise<Result<WorkspaceSnapshot>> {
   return invoke((api) => api.close())
 }

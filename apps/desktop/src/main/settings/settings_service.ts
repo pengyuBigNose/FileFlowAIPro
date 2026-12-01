@@ -1,31 +1,25 @@
 import { app, nativeTheme, Menu } from 'electron'
-
 import { join } from 'node:path'
-
 import {
   AppSettingsSchema,
   DEFAULT_SETTINGS,
   type AppSettings,
   type SettingsSnapshot
 } from '@fileflow/protocol'
-
 import { DEFAULT_LANGUAGE, resolveLanguage, translateNative } from '@fileflow/i18n'
+// import { SettingsStorage } from './settings_storage'
+import { readLegacySettings } from './settings_storage'
 
-import { SettingsStorage } from './settings_storage'
+import { getStorage } from '../storage'
 
 let snapshot: SettingsSnapshot = {
   preferences: { ...DEFAULT_SETTINGS },
   resolvedLanguage: DEFAULT_LANGUAGE
 }
 
-function getStorage(): SettingsStorage {
-  return new SettingsStorage(join(app.getPath('userData'), 'settings.json'))
-}
-
 function createSnapshot(preferences: AppSettings): SettingsSnapshot {
   return {
     preferences: { ...preferences },
-
     resolvedLanguage: resolveLanguage(preferences.language, app.getPreferredSystemLanguages())
   }
 }
@@ -35,13 +29,10 @@ function createSnapshot(preferences: AppSettings): SettingsSnapshot {
  */
 function applyNativeSettings(settings: SettingsSnapshot): void {
   nativeTheme.themeSource = settings.preferences.theme
-
   const language = settings.resolvedLanguage
-
   const menu = Menu.buildFromTemplate([
     {
       label: translateNative(language, 'file'),
-
       submenu: [
         {
           label: translateNative(language, 'quit'),
@@ -51,7 +42,6 @@ function applyNativeSettings(settings: SettingsSnapshot): void {
     },
     {
       label: translateNative(language, 'edit'),
-
       submenu: [
         {
           label: translateNative(language, 'cut'),
@@ -93,7 +83,9 @@ function applyNativeSettings(settings: SettingsSnapshot): void {
 }
 
 export function initializeSettings(): void {
-  const preferences = getStorage().read()
+  const repository = getStorage().settings
+  const legacyPath = join(app.getPath('userData'), 'settings.json')
+  const preferences = repository.getOrInitialize(() => readLegacySettings(legacyPath))
   snapshot = createSnapshot(preferences)
   applyNativeSettings(snapshot)
 }
@@ -109,7 +101,7 @@ export function updateSettings(preferences: AppSettings): SettingsSnapshot {
   const validated = AppSettingsSchema.parse(preferences)
   const next = createSnapshot(validated)
   // 先保存，写入失败时不提交新的内存状态。
-  getStorage().write(validated)
+  getStorage().settings.save(validated)
   snapshot = next
   applyNativeSettings(snapshot)
   return getSettingsSnapshot()

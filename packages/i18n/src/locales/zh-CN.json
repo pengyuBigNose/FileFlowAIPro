@@ -47,14 +47,26 @@
     "closeConfirm": "关闭当前工作空间？",
     "closeDescription": "这将撤销本次会话授权，不会删除任何文件。",
     "error": "工作空间操作失败",
-    "reload": "重新查询"
+    "reload": "重新查询",
+    "sqlite": "SQLite",
+    "pending": "已恢复 · 待授权",
+    "unavailable": "目录不可用",
+    "pendingDescription": "上次使用的工作空间已恢复，请重新确认目录访问授权。",
+    "unavailableDescription": "原工作目录不存在、无法访问或路径已发生变化。",
+    "reauthorize": "重新授权目录",
+    "relocate": "重新选择目录",
+    "recent": "最近工作空间",
+    "noRecent": "暂无工作空间历史记录",
+    "openRecent": "打开",
+    "persisted": "已持久化"
   },
   "files": {
     "title": "我的文件",
     "description": "管理本地工作空间与文件资源",
     "list": "文件列表",
     "empty": "请先选择工作目录",
-    "notScanned": "工作空间已建立，文件扫描功能尚未接入"
+    "notScanned": "工作空间已建立，文件扫描功能尚未接入",
+    "awaitAuthorization": "请确认工作空间授权后继续使用"
   },
   "runtime": {
     "title": "核心运行时信息",

@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next'
 import { useAppStore } from '../../app/store'
 import { RuntimeStatusCard } from './RuntimeStatusCard'
 import { useWorkspaceStore } from '../workspace/store'
+import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 
 export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
@@ -99,6 +100,7 @@ export function DashboardPage(): ReactElement {
           description={`${workspaceError.code}: ${workspaceError.message}`}
         />
       )}
+      <WorkspaceCard />
 
       <RuntimeStatusCard />
 

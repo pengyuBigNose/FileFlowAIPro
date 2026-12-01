@@ -1,113 +1,117 @@
 import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron'
-import { CoreError, WorkspaceManager } from '@fileflow/core'
+import { CoreError } from '@fileflow/core'
 import {
   ErrorCode,
   WorkspaceRequestSchema,
-  WorkspaceResultSchema,
-  WorkspaceCloseResultSchema,
-  type Workspace
+  WorkspaceRecentRequestSchema,
+  WorkspaceSelectionResultSchema,
+  WorkspaceSnapshotResultSchema,
+  type WorkspaceSnapshot,
+  type WorkspaceSelection
 } from '@fileflow/protocol'
 import { translateNative } from '@fileflow/i18n'
 
 import { IPC_CHANNELS } from '../../shared/channels'
+import { getSettingsSnapshot } from '../settings/settings_service'
+import { getStorage } from '../storage'
 import { createIpcHandler } from './handler'
 import { isTrustedSender } from './security'
-import { getSettingsSnapshot } from '../settings/settings_service'
-
-/**
- * 当前 Main Process 唯一的 Workspace Manager。
- */
-const workspaceManager = new WorkspaceManager()
 
 let selecting = false
 
 /**
- * 通过原生目录选择器建立工作空间。
+ * 通过原生目录选择器建立或恢复授权。
+ *
+ * recentId 仅用于确定目录选择器的初始位置。
  */
-async function selectDirectory(event: IpcMainInvokeEvent): Promise<Workspace | null> {
+async function selectDirectory(
+  event: IpcMainInvokeEvent,
+  recentId?: string
+): Promise<WorkspaceSelection> {
   if (selecting) {
     throw new CoreError(ErrorCode.CONFLICT, 'A directory selection is already in progress')
   }
-
   const owner = BrowserWindow.fromWebContents(event.sender)
-
   if (!owner || owner.isDestroyed()) {
     throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Workspace window is unavailable')
   }
-
+  const manager = getStorage().workspace
+  const previous = recentId ? manager.getSavedWorkspace(recentId) : manager.getSnapshot().workspace
+  if (recentId && !previous) {
+    throw new CoreError(ErrorCode.NOT_FOUND, 'Workspace record does not exist')
+  }
   selecting = true
-
   try {
-    const current = workspaceManager.getCurrent()
     const language = getSettingsSnapshot().resolvedLanguage
-
     const result = await dialog.showOpenDialog(owner, {
       title: translateNative(language, 'selectDirectory'),
       buttonLabel: translateNative(language, 'selectButton'),
       properties: ['openDirectory'],
-      defaultPath: current?.rootPath
+      defaultPath: previous?.rootPath
     })
-
-    // 用户取消选择，不修改已有工作空间。
-    if (result.canceled) {
-      return null
+    const canCommit = (): boolean => {
+      return !owner.isDestroyed() && isTrustedSender(event)
     }
-
-    // 对话框关闭后重新确认请求来源。
-    if (owner.isDestroyed() || !isTrustedSender(event)) {
+    if (!canCommit()) {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Workspace request is no longer trusted')
     }
-
+    if (result.canceled) {
+      return {
+        selected: false,
+        snapshot: manager.getSnapshot()
+      }
+    }
     const selectedPath = result.filePaths[0]
-
     if (!selectedPath) {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'No directory was selected')
     }
-
-    return await workspaceManager.openDirectory(selectedPath)
+    await manager.openDirectory(selectedPath, canCommit)
+    return {
+      selected: true,
+      snapshot: manager.getSnapshot()
+    }
   } finally {
     selecting = false
   }
 }
 
-/**
- * 注册 Workspace 领域的全部 IPC Handler。
- */
 export function registerWorkspaceHandlers(): void {
   ipcMain.handle(
     IPC_CHANNELS.WORKSPACE.SELECT_DIRECTORY,
-
-    createIpcHandler<[], Workspace | null>(
+    createIpcHandler<[], WorkspaceSelection>(
       WorkspaceRequestSchema,
-      WorkspaceResultSchema,
+      WorkspaceSelectionResultSchema,
       selectDirectory
     )
   )
-
   ipcMain.handle(
-    IPC_CHANNELS.WORKSPACE.GET_CURRENT,
-
-    createIpcHandler<[], Workspace | null>(
-      WorkspaceRequestSchema,
-      WorkspaceResultSchema,
-
-      (): Workspace | null => workspaceManager.getCurrent()
+    IPC_CHANNELS.WORKSPACE.OPEN_RECENT,
+    createIpcHandler<[string], WorkspaceSelection>(
+      WorkspaceRecentRequestSchema,
+      WorkspaceSelectionResultSchema,
+      selectDirectory
     )
   )
-
+  ipcMain.handle(
+    IPC_CHANNELS.WORKSPACE.GET_CURRENT,
+    createIpcHandler<[], WorkspaceSnapshot>(
+      WorkspaceRequestSchema,
+      WorkspaceSnapshotResultSchema,
+      (): WorkspaceSnapshot => getStorage().workspace.getSnapshot()
+    )
+  )
   ipcMain.handle(
     IPC_CHANNELS.WORKSPACE.CLOSE,
-
-    createIpcHandler<[], null>(
+    createIpcHandler<[], WorkspaceSnapshot>(
       WorkspaceRequestSchema,
-      WorkspaceCloseResultSchema,
-
-      (): null => {
+      WorkspaceSnapshotResultSchema,
+      (): WorkspaceSnapshot => {
         if (selecting) {
           throw new CoreError(ErrorCode.CONFLICT, 'A directory selection is in progress')
         }
-
-        return workspaceManager.close()
+        const manager = getStorage().workspace
+        manager.close()
+        return manager.getSnapshot()
       }
     )
   )

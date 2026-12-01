@@ -1,42 +1,66 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorkspaceManager = void 0;
-const node_crypto_1 = require("node:crypto");
-const node_path_1 = require("node:path");
 const protocol_1 = require("@fileflow/protocol");
 const errors_js_1 = require("../errors.js");
 const permission_registry_js_1 = require("../security/permission_registry.js");
 const directory_validator_js_1 = require("./directory_validator.js");
-/**
- * FileFlow 工作空间管理器。
- *
- * 当前版本仅管理一个活动工作空间。
- */
 class WorkspaceManager {
+    repository;
     current = null;
     permissions = new permission_registry_js_1.PermissionRegistry();
     busy = false;
+    restoredUnavailable = false;
+    constructor(repository) {
+        this.repository = repository;
+    }
     /**
-     * 创建或切换工作空间。
+     * 恢复上一次的工作空间记录。
      *
-     * 此方法只应由受信任的宿主程序调用。
+     * 此操作不授予文件访问权限。
      */
-    async openDirectory(path) {
-        if (this.busy) {
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.CONFLICT, 'Another workspace operation is in progress');
+    async restore() {
+        this.assertIdle();
+        this.busy = true;
+        try {
+            this.permissions.revoke();
+            this.current = null;
+            this.restoredUnavailable = false;
+            const saved = this.repository.getActive();
+            if (saved) {
+                try {
+                    const canonicalPath = await (0, directory_validator_js_1.validateDirectory)(saved.rootPath);
+                    this.restoredUnavailable = canonicalPath !== saved.rootPath;
+                }
+                catch {
+                    this.restoredUnavailable = true;
+                }
+            }
+            return this.getSnapshot();
         }
+        finally {
+            this.busy = false;
+        }
+    }
+    /**
+     * 创建或重新打开工作空间。
+     *
+     * canCommit 由受信任的宿主提供，
+     * 用于异步验证结束后的请求有效性检查。
+     */
+    async openDirectory(path, canCommit = () => true) {
+        this.assertIdle();
         this.busy = true;
         try {
             const rootPath = await (0, directory_validator_js_1.validateDirectory)(path);
-            const workspace = protocol_1.WorkspaceSchema.parse({
-                id: (0, node_crypto_1.randomUUID)(),
-                name: (0, node_path_1.basename)(rootPath),
-                rootPath,
-                createdAt: new Date().toISOString()
-            });
-            // 验证全部成功后，才替换原有授权。
+            if (!canCommit()) {
+                throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Workspace request is no longer trusted');
+            }
+            // 持久化成功后才更新会话授权。
+            const workspace = this.repository.open(rootPath);
             this.permissions.replace(workspace.id, workspace.rootPath);
             this.current = workspace;
+            this.restoredUnavailable = false;
             return { ...workspace };
         }
         finally {
@@ -44,13 +68,48 @@ class WorkspaceManager {
         }
     }
     /**
-     * 获取当前工作空间。
+     * 查询本次会话已经授权的工作空间。
      */
     getCurrent() {
         return this.current ? { ...this.current } : null;
     }
     /**
-     * 获取当前会话内已授权的根目录。
+     * 查询历史工作空间记录。
+     * 不会为该记录建立访问授权。
+     */
+    getSavedWorkspace(id) {
+        return this.repository.findById(id);
+    }
+    /**
+     * 查询用于 UI 展示的完整状态。
+     */
+    getSnapshot() {
+        const workspace = this.repository.getActive();
+        const recent = this.repository.listRecent();
+        if (!workspace) {
+            return {
+                status: 'empty',
+                workspace: null,
+                recent
+            };
+        }
+        const authorized = this.current?.id === workspace.id &&
+            this.permissions.getRoot(workspace.id) === workspace.rootPath;
+        if (authorized) {
+            return {
+                status: 'authorized',
+                workspace,
+                recent
+            };
+        }
+        return {
+            status: this.restoredUnavailable ? 'unavailable' : 'pending',
+            workspace,
+            recent
+        };
+    }
+    /**
+     * 仅返回真实会话授权范围。
      */
     getAuthorizedRoot(workspaceId) {
         const rootPath = this.permissions.getRoot(workspaceId);
@@ -60,15 +119,24 @@ class WorkspaceManager {
         return rootPath;
     }
     /**
-     * 关闭当前工作空间并撤销授权。
+     * 关闭工作空间并撤销会话授权。
+     *
+     * 历史记录不会被删除。
      */
     close() {
+        this.assertIdle();
+        // 优先撤销会话授权。
+        this.permissions.revoke();
+        this.current = null;
+        this.restoredUnavailable = false;
+        // 再清除持久化的当前选中状态。
+        this.repository.clearActive();
+        return null;
+    }
+    assertIdle() {
         if (this.busy) {
             throw new errors_js_1.CoreError(protocol_1.ErrorCode.CONFLICT, 'Another workspace operation is in progress');
         }
-        this.permissions.revoke();
-        this.current = null;
-        return null;
     }
 }
 exports.WorkspaceManager = WorkspaceManager;

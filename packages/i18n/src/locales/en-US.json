@@ -47,14 +47,26 @@
     "closeConfirm": "Close the current workspace?",
     "closeDescription": "This revokes session authorization without deleting any files.",
     "error": "Workspace operation failed",
-    "reload": "Reload"
+    "reload": "Reload",
+    "sqlite": "SQLite",
+    "pending": "Restored · Authorization required",
+    "unavailable": "Directory unavailable",
+    "pendingDescription": "Your previous workspace has been restored. Please confirm directory access.",
+    "unavailableDescription": "The original directory is missing, inaccessible, or its path has changed.",
+    "reauthorize": "Authorize Workspace",
+    "relocate": "Select Directory Again",
+    "recent": "Recent Workspaces",
+    "noRecent": "No recent workspaces",
+    "openRecent": "Open",
+    "persisted": "Persisted"
   },
   "files": {
     "title": "My Files",
     "description": "Manage local workspaces and file resources",
     "list": "File List",
     "empty": "Please select a workspace first",
-    "notScanned": "Workspace is ready. File scanning is not available yet."
+    "notScanned": "Workspace is ready. File scanning is not available yet.",
+    "awaitAuthorization": "Authorize the workspace before continuing"
   },
   "runtime": {
     "title": "Runtime Information",

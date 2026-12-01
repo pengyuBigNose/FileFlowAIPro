@@ -11,6 +11,9 @@ import {
   RuntimeInfoResultSchema,
   WorkspaceRequestSchema,
   WorkspaceResultSchema,
+  WorkspaceRecentRequestSchema,
+  WorkspaceSelectionResultSchema,
+  type WorkspaceSelection,
   type Workspace,
   type RuntimeInfo
 } from '../packages/protocol/dist/index.js'
@@ -249,5 +252,65 @@ describe('Workspace IPC Infrastructure', () => {
     })
 
     expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('Persistent Workspace IPC', () => {
+  const workspaceId = '8db1c6a2-81e6-4f47-9fa4-f1d527bb7ef9'
+
+  it('rejects paths as recent workspace identifiers', async () => {
+    const execute = vi.fn((): WorkspaceSelection => ({
+      selected: false,
+
+      snapshot: {
+        status: 'empty',
+        workspace: null,
+        recent: []
+      }
+    }))
+
+    const handler = createIpcHandler<[string], WorkspaceSelection>(
+      WorkspaceRecentRequestSchema,
+      WorkspaceSelectionResultSchema,
+      execute
+    )
+
+    const result = await handler(createEvent(), 'C:/Windows')
+
+    expect(result).toMatchObject({
+      success: false,
+
+      error: {
+        code: ErrorCode.INVALID_ARGUMENT
+      }
+    })
+
+    expect(execute).not.toHaveBeenCalled()
+  })
+
+  it('passes a validated workspace ID to the handler', async () => {
+    const execute = vi.fn((): WorkspaceSelection => ({
+      selected: false,
+
+      snapshot: {
+        status: 'empty',
+        workspace: null,
+        recent: []
+      }
+    }))
+
+    const handler = createIpcHandler<[string], WorkspaceSelection>(
+      WorkspaceRecentRequestSchema,
+      WorkspaceSelectionResultSchema,
+      execute
+    )
+
+    const event = createEvent()
+
+    const result = await handler(event, workspaceId)
+
+    expect(result.success).toBe(true)
+
+    expect(execute).toHaveBeenCalledWith(event, workspaceId)
   })
 })

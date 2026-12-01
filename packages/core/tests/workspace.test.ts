@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { mkdtemp, mkdir, realpath, writeFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, parse } from 'node:path'
-import { WorkspaceManager } from '@fileflow/core'
+import { DatabaseManager, WorkspaceManager, WorkspaceRepository } from '@fileflow/core'
 import { ErrorCode, WorkspaceSchema } from '@fileflow/protocol'
 
 describe('Workspace Manager', () => {
@@ -10,8 +10,10 @@ describe('Workspace Manager', () => {
   let root: string
   let research: string
   let experiments: string
+  let database: DatabaseManager
   beforeEach(async () => {
-    manager = new WorkspaceManager()
+    database = new DatabaseManager(':memory:')
+    manager = new WorkspaceManager(new WorkspaceRepository(database))
     root = await mkdtemp(join(tmpdir(), 'fileflow-workspace-'))
     research = join(root, 'Research')
     experiments = join(root, 'Experiments')
@@ -20,6 +22,7 @@ describe('Workspace Manager', () => {
   })
 
   afterEach(async () => {
+    database.close()
     await rm(root, {
       recursive: true,
       force: true

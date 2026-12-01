@@ -1,7 +1,8 @@
 import type {
   Result,
   RuntimeInfo,
-  Workspace,
+  WorkspaceSnapshot,
+  WorkspaceSelection,
   AppSettings,
   SettingsSnapshot
 } from '@fileflow/protocol'
@@ -17,9 +18,10 @@ export interface AppAPI {
  * 工作空间公共 API。
  */
 export interface WorkspaceAPI {
-  selectDirectory(): Promise<Result<Workspace | null>>
-  getCurrent(): Promise<Result<Workspace | null>>
-  close(): Promise<Result<null>>
+  selectDirectory(): Promise<Result<WorkspaceSelection>>
+  openRecent(id: string): Promise<Result<WorkspaceSelection>>
+  getCurrent(): Promise<Result<WorkspaceSnapshot>>
+  close(): Promise<Result<WorkspaceSnapshot>>
 }
 
 /**

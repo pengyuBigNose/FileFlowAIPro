@@ -2,7 +2,8 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type {
   Result,
   RuntimeInfo,
-  Workspace,
+  WorkspaceSelection,
+  WorkspaceSnapshot,
   AppSettings,
   SettingsSnapshot
 } from '@fileflow/protocol'
@@ -22,18 +23,23 @@ const desktopAPI: DesktopAPI = {
   },
 
   workspace: {
-    selectDirectory(): Promise<Result<Workspace | null>> {
+    selectDirectory(): Promise<Result<WorkspaceSelection>> {
       return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.SELECT_DIRECTORY) as Promise<
-        Result<Workspace | null>
+        Result<WorkspaceSelection>
       >
     },
-    getCurrent(): Promise<Result<Workspace | null>> {
+    openRecent(id: string): Promise<Result<WorkspaceSelection>> {
+      return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.OPEN_RECENT, id) as Promise<
+        Result<WorkspaceSelection>
+      >
+    },
+    getCurrent(): Promise<Result<WorkspaceSnapshot>> {
       return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.GET_CURRENT) as Promise<
-        Result<Workspace | null>
+        Result<WorkspaceSnapshot>
       >
     },
-    close(): Promise<Result<null>> {
-      return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.CLOSE) as Promise<Result<null>>
+    close(): Promise<Result<WorkspaceSnapshot>> {
+      return ipcRenderer.invoke(IPC_CHANNELS.WORKSPACE.CLOSE) as Promise<Result<WorkspaceSnapshot>>
     }
   },
 

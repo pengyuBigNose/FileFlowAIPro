@@ -7,7 +7,7 @@ import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 
 export function FilesPage(): ReactElement {
   const { t } = useTranslation('files')
-  const workspace = useWorkspaceStore((state) => state.workspace)
+  const snapshot = useWorkspaceStore((state) => state.snapshot)
   const load = useWorkspaceStore((state) => state.load)
 
   useEffect(() => {
@@ -23,8 +23,16 @@ export function FilesPage(): ReactElement {
 
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <WorkspaceCard />
-        <Card title="文件列表">
-          <Empty description={workspace ? t('notScanned') : t('empty')} />
+        <Card title={t('list')}>
+          <Empty
+            description={
+              snapshot.status === 'authorized'
+                ? t('notScanned')
+                : snapshot.status === 'empty'
+                  ? t('empty')
+                  : t('awaitAuthorization')
+            }
+          />
         </Card>
       </Space>
     </div>

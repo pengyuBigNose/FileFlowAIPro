@@ -136,9 +136,9 @@
 - [x] RuntimeStatusCard 国际化
 - [x] Settings 国际化
 - [x] Ant Design Locale 同步
-- [ ] Electron Menu 国际化最终验收
-- [ ] Native Dialog 国际化最终验收
-- [ ] 国际化自动化测试最终验收
+- [x] Electron Menu 国际化最终验收
+- [x] Native Dialog 国际化最终验收
+- [x] 国际化自动化测试最终验收
 
 ### Sprint 03.3 — Application Settings
 
@@ -165,8 +165,8 @@
 - [x] 应用启动时恢复设置
 - [x] 恢复默认设置
 - [x] 深浅色主题界面验收
-- [ ] Settings 自动化测试最终验收
-- [ ] Production Build 生产构建验收
+- [x] Settings 自动化测试最终验收
+- [x] Production Build 生产构建验收
 
 ### Sprint 04 — Security & Path Guard
 

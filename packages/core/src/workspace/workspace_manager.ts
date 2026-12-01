@@ -1,16 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import { basename } from 'node:path'
+import { ErrorCode, type Workspace, type WorkspaceSnapshot } from '@fileflow/protocol'
 
-import { ErrorCode, WorkspaceSchema, type Workspace } from '@fileflow/protocol'
 import { CoreError } from '../errors.js'
 import { PermissionRegistry } from '../security/permission_registry.js'
 import { validateDirectory } from './directory_validator.js'
+import type { WorkspaceRepository } from './workspace_repository.js'
 
-/**
- * FileFlow 工作空间管理器。
- *
- * 当前版本仅管理一个活动工作空间。
- */
 export class WorkspaceManager {
   private current: Workspace | null = null
 
@@ -18,35 +12,71 @@ export class WorkspaceManager {
 
   private busy = false
 
+  private restoredUnavailable = false
+
+  constructor(private readonly repository: WorkspaceRepository) {}
+
   /**
-   * 创建或切换工作空间。
+   * 恢复上一次的工作空间记录。
    *
-   * 此方法只应由受信任的宿主程序调用。
+   * 此操作不授予文件访问权限。
    */
-  async openDirectory(path: string): Promise<Workspace> {
-    if (this.busy) {
-      throw new CoreError(ErrorCode.CONFLICT, 'Another workspace operation is in progress')
+  async restore(): Promise<WorkspaceSnapshot> {
+    this.assertIdle()
+
+    this.busy = true
+
+    try {
+      this.permissions.revoke()
+
+      this.current = null
+
+      this.restoredUnavailable = false
+
+      const saved = this.repository.getActive()
+
+      if (saved) {
+        try {
+          const canonicalPath = await validateDirectory(saved.rootPath)
+
+          this.restoredUnavailable = canonicalPath !== saved.rootPath
+        } catch {
+          this.restoredUnavailable = true
+        }
+      }
+
+      return this.getSnapshot()
+    } finally {
+      this.busy = false
     }
+  }
+
+  /**
+   * 创建或重新打开工作空间。
+   *
+   * canCommit 由受信任的宿主提供，
+   * 用于异步验证结束后的请求有效性检查。
+   */
+  async openDirectory(path: string, canCommit: () => boolean = () => true): Promise<Workspace> {
+    this.assertIdle()
 
     this.busy = true
 
     try {
       const rootPath = await validateDirectory(path)
 
-      const workspace = WorkspaceSchema.parse({
-        id: randomUUID(),
+      if (!canCommit()) {
+        throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Workspace request is no longer trusted')
+      }
 
-        name: basename(rootPath),
+      // 持久化成功后才更新会话授权。
+      const workspace = this.repository.open(rootPath)
 
-        rootPath,
-
-        createdAt: new Date().toISOString()
-      })
-
-      // 验证全部成功后，才替换原有授权。
       this.permissions.replace(workspace.id, workspace.rootPath)
 
       this.current = workspace
+
+      this.restoredUnavailable = false
 
       return { ...workspace }
     } finally {
@@ -55,14 +85,58 @@ export class WorkspaceManager {
   }
 
   /**
-   * 获取当前工作空间。
+   * 查询本次会话已经授权的工作空间。
    */
   getCurrent(): Workspace | null {
     return this.current ? { ...this.current } : null
   }
 
   /**
-   * 获取当前会话内已授权的根目录。
+   * 查询历史工作空间记录。
+   * 不会为该记录建立访问授权。
+   */
+  getSavedWorkspace(id: string): Workspace | null {
+    return this.repository.findById(id)
+  }
+
+  /**
+   * 查询用于 UI 展示的完整状态。
+   */
+  getSnapshot(): WorkspaceSnapshot {
+    const workspace = this.repository.getActive()
+
+    const recent = this.repository.listRecent()
+
+    if (!workspace) {
+      return {
+        status: 'empty',
+        workspace: null,
+        recent
+      }
+    }
+
+    const authorized =
+      this.current?.id === workspace.id &&
+      this.permissions.getRoot(workspace.id) === workspace.rootPath
+
+    if (authorized) {
+      return {
+        status: 'authorized',
+        workspace,
+        recent
+      }
+    }
+
+    return {
+      status: this.restoredUnavailable ? 'unavailable' : 'pending',
+
+      workspace,
+      recent
+    }
+  }
+
+  /**
+   * 仅返回真实会话授权范围。
    */
   getAuthorizedRoot(workspaceId: string): string {
     const rootPath = this.permissions.getRoot(workspaceId)
@@ -75,17 +149,29 @@ export class WorkspaceManager {
   }
 
   /**
-   * 关闭当前工作空间并撤销授权。
+   * 关闭工作空间并撤销会话授权。
+   *
+   * 历史记录不会被删除。
    */
   close(): null {
-    if (this.busy) {
-      throw new CoreError(ErrorCode.CONFLICT, 'Another workspace operation is in progress')
-    }
+    this.assertIdle()
 
+    // 优先撤销会话授权。
     this.permissions.revoke()
 
     this.current = null
 
+    this.restoredUnavailable = false
+
+    // 再清除持久化的当前选中状态。
+    this.repository.clearActive()
+
     return null
+  }
+
+  private assertIdle(): void {
+    if (this.busy) {
+      throw new CoreError(ErrorCode.CONFLICT, 'Another workspace operation is in progress')
+    }
   }
 }
