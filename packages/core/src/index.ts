@@ -9,3 +9,10 @@ export { DatabaseManager, SettingsRepository, DATABASE_SCHEMA_VERSION } from './
 export { PathGuard } from './security/index.js'
 
 export type { PathIntent, CheckedPath } from './security/index.js'
+
+export {
+  FileMetadataReader,
+  classifyFile,
+  getFileExtension,
+  isHiddenName
+} from './discovery/index.js'
