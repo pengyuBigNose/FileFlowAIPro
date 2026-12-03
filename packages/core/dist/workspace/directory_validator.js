@@ -1,74 +1,85 @@
 '目录验证';
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.inspectWorkspaceRoot = inspectWorkspaceRoot;
 exports.validateDirectory = validateDirectory;
 const promises_1 = require("node:fs/promises");
 const node_path_1 = require("node:path");
 const protocol_1 = require("@fileflow/protocol");
 const errors_js_1 = require("../errors.js");
+const path_policy_js_1 = require("../security/path_policy.js");
+const filesystem_identity_js_1 = require("../security/filesystem_identity.js");
+const filesystem_inspector_js_1 = require("../security/filesystem_inspector.js");
 /**
- * 验证当前版本支持的工作空间路径。
+ * 验证工作空间根目录的输入格式。
  */
-function validatePath(path) {
+function validateRootPath(path) {
     if (typeof path !== 'string' ||
         path.trim().length === 0 ||
         path.includes('\0') ||
         !(0, node_path_1.isAbsolute)(path)) {
         throw new errors_js_1.CoreError(protocol_1.ErrorCode.INVALID_ARGUMENT, 'An absolute directory path is required');
     }
-    // Windows 下暂不接受 UNC、设备路径或无盘符路径。
+    // Windows 暂时仅支持普通盘符绝对路径。
     if (process.platform === 'win32' && !/^[a-zA-Z]:[\\/]/.test(path)) {
         throw new errors_js_1.CoreError(protocol_1.ErrorCode.INVALID_ARGUMENT, 'Only drive-letter paths are supported');
     }
-    const normalizedPath = (0, node_path_1.resolve)(path);
-    // 避免直接将整个磁盘作为工作空间。
-    if (normalizedPath === (0, node_path_1.parse)(normalizedPath).root) {
+    if (process.platform !== 'win32' && path.includes('\\')) {
+        throw new errors_js_1.CoreError(protocol_1.ErrorCode.INVALID_ARGUMENT, 'Unsupported directory path');
+    }
+    const root = (0, node_path_1.parse)(path).root;
+    const remainder = path.slice(root.length).replace(/[\\/]$/, '');
+    if (!remainder) {
         throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Filesystem roots are not allowed');
     }
+    // 在 resolve 之前拒绝危险路径组件。
+    (0, path_policy_js_1.parseRelativePath)(remainder);
+    const normalized = (0, node_path_1.resolve)(path);
+    if (normalized === (0, node_path_1.parse)(normalized).root) {
+        throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Filesystem roots are not allowed');
+    }
+    return normalized;
 }
 /**
- * 将文件系统异常转换为 Core 业务异常。
+ * 验证目录并采集文件系统身份。
  */
-function normalizeDirectoryError(error) {
-    if (error instanceof errors_js_1.CoreError) {
-        throw error;
-    }
-    const code = error?.code;
-    switch (code) {
-        case 'ENOENT':
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.NOT_FOUND, 'Directory does not exist');
-        case 'ENOTDIR':
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.INVALID_ARGUMENT, 'The selected path is not a directory');
-        case 'EACCES':
-        case 'EPERM':
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Directory access is denied');
-        default:
-            throw error;
-    }
-}
-/**
- * 验证用户选择的目录，并返回规范化真实路径。
- */
-async function validateDirectory(path) {
-    validatePath(path);
+async function inspectWorkspaceRoot(path) {
+    const normalizedPath = validateRootPath(path);
     try {
-        const normalizedPath = (0, node_path_1.resolve)(path);
-        const metadata = await (0, promises_1.lstat)(normalizedPath);
-        if (metadata.isSymbolicLink()) {
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Symbolic links are not allowed as workspace roots');
+        // 检查用户选择路径的所有祖先目录。
+        const originalMetadata = await (0, filesystem_inspector_js_1.inspectDirectoryChain)(normalizedPath);
+        const canonicalPath = validateRootPath(await (0, promises_1.realpath)(normalizedPath));
+        // 再检查规范化路径上的目录链。
+        const canonicalMetadata = await (0, filesystem_inspector_js_1.inspectDirectoryChain)(canonicalPath);
+        const identity = (0, filesystem_identity_js_1.getFileIdentity)(canonicalMetadata);
+        if (!(0, filesystem_identity_js_1.sameFileIdentity)((0, filesystem_identity_js_1.getFileIdentity)(originalMetadata), identity)) {
+            throw new errors_js_1.CoreError(protocol_1.ErrorCode.CONFLICT, 'Directory identity changed during validation');
         }
-        if (!metadata.isDirectory()) {
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.INVALID_ARGUMENT, 'The selected path is not a directory');
-        }
-        const canonicalPath = await (0, promises_1.realpath)(normalizedPath);
-        validatePath(canonicalPath);
-        // 尝试实际打开目录，而不只是判断路径是否存在。
+        // 验证目录是否能够实际打开。
         const directory = await (0, promises_1.opendir)(canonicalPath);
         await directory.close();
-        return canonicalPath;
+        // 目录打开之后再次检查祖先及最终对象。
+        await (0, filesystem_inspector_js_1.inspectDirectoryChain)(canonicalPath);
+        const verified = await (0, filesystem_inspector_js_1.inspectEntry)(canonicalPath);
+        if (!verified.isDirectory() || !(0, filesystem_identity_js_1.sameFileIdentity)(identity, (0, filesystem_identity_js_1.getFileIdentity)(verified))) {
+            throw new errors_js_1.CoreError(protocol_1.ErrorCode.CONFLICT, 'Workspace root changed during validation');
+        }
+        return {
+            rootPath: canonicalPath,
+            identity
+        };
     }
     catch (error) {
-        return normalizeDirectoryError(error);
+        return (0, filesystem_inspector_js_1.normalizeFilesystemError)(error);
     }
+}
+/**
+ * 保留之前的公共目录验证接口。
+ *
+ * Workspace restore 等现有代码可以继续调用。
+ */
+async function validateDirectory(path) {
+    const result = await inspectWorkspaceRoot(path);
+    return result.rootPath;
 }
 //# sourceMappingURL=directory_validator.js.map

@@ -1,17 +1,20 @@
 import { app } from 'electron'
 import { join } from 'node:path'
+import { realpathSync } from 'node:fs'
 
 import {
   DatabaseManager,
   WorkspaceRepository,
   WorkspaceManager,
-  SettingsRepository
+  SettingsRepository,
+  PathGuard
 } from '@fileflow/core'
 
 interface AppStorage {
   database: DatabaseManager
   workspace: WorkspaceManager
   settings: SettingsRepository
+  pathGuard: PathGuard
 }
 let storage: AppStorage | null = null
 
@@ -25,12 +28,20 @@ export function initializeStorage(): AppStorage {
   const databasePath = join(app.getPath('userData'), 'data', 'fileflow.db')
   const database = new DatabaseManager(databasePath)
   const workspaceRepository = new WorkspaceRepository(database)
-  storage = {
-    database,
-    workspace: new WorkspaceManager(workspaceRepository),
-    settings: new SettingsRepository(database)
+  const workspace = new WorkspaceManager(workspaceRepository)
+  try {
+    const protectedRoots = [realpathSync(app.getPath('userData'))]
+    storage = {
+      database,
+      workspace,
+      settings: new SettingsRepository(database),
+      pathGuard: new PathGuard(workspace, protectedRoots)
+    }
+    return storage
+  } catch (error) {
+    database.close()
+    throw error
   }
-  return storage
 }
 
 /**

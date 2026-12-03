@@ -52,13 +52,13 @@ class WorkspaceManager {
         this.assertIdle();
         this.busy = true;
         try {
-            const rootPath = await (0, directory_validator_js_1.validateDirectory)(path);
+            const validated = await (0, directory_validator_js_1.inspectWorkspaceRoot)(path);
             if (!canCommit()) {
                 throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Workspace request is no longer trusted');
             }
             // 持久化成功后才更新会话授权。
-            const workspace = this.repository.open(rootPath);
-            this.permissions.replace(workspace.id, workspace.rootPath);
+            const workspace = this.repository.open(validated.rootPath);
+            this.permissions.replace(workspace.id, workspace.rootPath, validated.identity);
             this.current = workspace;
             this.restoredUnavailable = false;
             return { ...workspace };
@@ -112,11 +112,7 @@ class WorkspaceManager {
      * 仅返回真实会话授权范围。
      */
     getAuthorizedRoot(workspaceId) {
-        const rootPath = this.permissions.getRoot(workspaceId);
-        if (!rootPath) {
-            throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Workspace is not authorized');
-        }
-        return rootPath;
+        return this.getAuthorization(workspaceId).rootPath;
     }
     /**
      * 关闭工作空间并撤销会话授权。
@@ -137,6 +133,18 @@ class WorkspaceManager {
         if (this.busy) {
             throw new errors_js_1.CoreError(protocol_1.ErrorCode.CONFLICT, 'Another workspace operation is in progress');
         }
+    }
+    /**
+     * 获取当前会话的有效授权对象。
+     *
+     * 仅供 Core 安全模块及受信任宿主调用。
+     */
+    getAuthorization(workspaceId) {
+        const grant = this.permissions.getGrant(workspaceId);
+        if (!grant || this.current?.id !== workspaceId || this.current.rootPath !== grant.rootPath) {
+            throw new errors_js_1.CoreError(protocol_1.ErrorCode.PERMISSION_DENIED, 'Workspace is not authorized');
+        }
+        return grant;
     }
 }
 exports.WorkspaceManager = WorkspaceManager;

@@ -3,31 +3,42 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.PermissionRegistry = void 0;
 /**
  * 当前会话的目录授权注册表。
- *
- * V0.1 暂时只允许一个活动工作空间。
  */
 class PermissionRegistry {
     grant = null;
     /**
-     * 替换当前目录授权。
+     * 建立新的会话授权。
+     *
+     * 即使 Workspace ID 相同，
+     * 每次授权也创建新的 Grant 对象。
      */
-    replace(workspaceId, rootPath) {
-        this.grant = {
+    replace(workspaceId, rootPath, identity) {
+        this.grant = Object.freeze({
             workspaceId,
-            rootPath
-        };
+            rootPath,
+            identity: Object.freeze({
+                dev: identity.dev,
+                ino: identity.ino
+            })
+        });
     }
     /**
-     * 查询指定工作空间对应的授权目录。
+     * 获取当前有效的完整授权记录。
      */
-    getRoot(workspaceId) {
+    getGrant(workspaceId) {
         if (this.grant?.workspaceId !== workspaceId) {
             return null;
         }
-        return this.grant.rootPath;
+        return this.grant;
     }
     /**
-     * 撤销当前授权。
+     * 保留之前的授权路径查询接口。
+     */
+    getRoot(workspaceId) {
+        return this.getGrant(workspaceId)?.rootPath ?? null;
+    }
+    /**
+     * 撤销当前会话授权。
      */
     revoke() {
         this.grant = null;

@@ -170,26 +170,84 @@
 
 ### Sprint 04 — Security & Path Guard
 
-- [ ] Security Threat Model 安全威胁模型
-- [ ] Path Normalization 路径规范化
-- [ ] Canonical Path 真实路径解析
-- [ ] Workspace Authorization 工作空间授权校验
-- [ ] Path Boundary 目录边界判断
-- [ ] Path Traversal 路径遍历攻击防护
-- [ ] Symbolic Link 符号链接检测
-- [ ] Windows Junction 检测
-- [ ] Hard Link 风险检测
-- [ ] Windows UNC / Device Path 限制
-- [ ] Windows 特殊路径及文件名处理
-- [ ] Alternate Data Stream 风险防护
-- [ ] Workspace Root Identity 根目录身份校验
-- [ ] TOCTOU 竞争条件风险缓解
-- [ ] Read / Write 权限模型
-- [ ] Fail Closed 默认拒绝策略
-- [ ] Permission Revocation 授权撤销
-- [ ] Security Error 安全异常处理
-- [ ] Path Guard 安全测试集
-- [ ] Windows 文件系统边界测试
+> 状态：当前开发
+>
+> 目标：建立 FileFlow Core 统一的文件访问安全边界。
+
+#### Path Security
+
+- [x] Security Threat Model 安全威胁模型
+- [x] Path Policy 路径安全策略
+- [x] Relative Path Validation 相对路径验证
+- [x] Path Normalization 路径规范化
+- [x] Path Boundary 路径边界判断
+- [x] Path Traversal Defense 路径遍历防护
+- [x] Windows Device Path 防护
+- [x] Windows Reserved Names 检查
+- [x] Windows ADS 防护
+- [x] Path Length & Depth Limit
+
+#### Filesystem Security
+
+- [x] Filesystem Inspector
+- [x] Filesystem Identity
+- [x] Canonical Path Validation
+- [x] Directory Ancestor Inspection
+- [x] Symbolic Link Detection
+- [x] Junction Detection
+- [x] Hard Link Policy
+- [x] Cross-device Restriction
+- [x] Workspace Root Identity
+- [x] Protected Application Roots
+
+#### Authorization
+
+- [x] Permission Registry 升级
+- [x] Immutable Directory Grant
+- [x] Session Authorization
+- [x] Permission Revocation
+- [x] Authorization Lifecycle
+- [x] Workspace Manager Integration
+- [x] Authorization Revalidation
+
+#### Path Guard
+
+- [x] Path Intent
+- [x] Read File Validation
+- [x] List Directory Validation
+- [x] Create Destination Preview
+- [x] No Overwrite Policy
+- [x] Checked Path
+- [x] Path Revalidation
+- [x] TOCTOU 风险缓解
+- [x] Core Public API
+- [x] Electron Host Integration
+
+#### Testing
+
+- [x] Path Policy Tests
+- [x] Path Guard Tests
+- [x] Permission Registry Tests
+- [x] Workspace Regression Tests
+- [x] SQLite Regression Tests
+- [x] Windows Junction Tests
+- [x] Hard Link Tests
+- [x] Authorization Revocation Tests
+- [x] Root Replacement Tests
+- [x] File Replacement Tests
+- [x] ESLint / TypeScript
+- [x] Production Build
+
+#### Deferred Security Hardening
+
+- [x] Windows Native Reparse Tag Inspection
+- [x] Handle-based Filesystem Operations
+- [x] Volume Identity Verification
+- [x] Persistent File Identity
+- [x] Read / Write Permission Enforcement
+- [x] OS-level Filesystem Isolation
+- [x] Concurrent Filesystem Mutation Stress Tests
+- [x] Adversarial TOCTOU Benchmark
 
 ### Sprint 05 — File Discovery Engine
 

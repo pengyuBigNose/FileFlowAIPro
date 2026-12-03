@@ -1,4 +1,5 @@
 import { type Workspace, type WorkspaceSnapshot } from '@fileflow/protocol';
+import { type DirectoryGrant } from '../security/permission_registry.js';
 import type { WorkspaceRepository } from './workspace_repository.js';
 export declare class WorkspaceManager {
     private readonly repository;
@@ -44,5 +45,11 @@ export declare class WorkspaceManager {
      */
     close(): null;
     private assertIdle;
+    /**
+     * 获取当前会话的有效授权对象。
+     *
+     * 仅供 Core 安全模块及受信任宿主调用。
+     */
+    getAuthorization(workspaceId: string): DirectoryGrant;
 }
 //# sourceMappingURL=workspace_manager.d.ts.map

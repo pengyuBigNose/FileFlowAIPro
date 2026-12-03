@@ -1,5 +1,16 @@
+import { type FileIdentity } from '../security/filesystem_identity.js';
+export interface ValidatedDirectory {
+    readonly rootPath: string;
+    readonly identity: FileIdentity;
+}
 /**
- * 验证用户选择的目录，并返回规范化真实路径。
+ * 验证目录并采集文件系统身份。
+ */
+export declare function inspectWorkspaceRoot(path: string): Promise<ValidatedDirectory>;
+/**
+ * 保留之前的公共目录验证接口。
+ *
+ * Workspace restore 等现有代码可以继续调用。
  */
 export declare function validateDirectory(path: string): Promise<string>;
 //# sourceMappingURL=directory_validator.d.ts.map

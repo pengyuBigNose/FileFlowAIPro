@@ -1,20 +1,31 @@
+import type { FileIdentity } from './filesystem_identity.js';
+export interface DirectoryGrant {
+    readonly workspaceId: string;
+    readonly rootPath: string;
+    readonly identity: FileIdentity;
+}
 /**
  * 当前会话的目录授权注册表。
- *
- * V0.1 暂时只允许一个活动工作空间。
  */
 export declare class PermissionRegistry {
     private grant;
     /**
-     * 替换当前目录授权。
+     * 建立新的会话授权。
+     *
+     * 即使 Workspace ID 相同，
+     * 每次授权也创建新的 Grant 对象。
      */
-    replace(workspaceId: string, rootPath: string): void;
+    replace(workspaceId: string, rootPath: string, identity: FileIdentity): void;
     /**
-     * 查询指定工作空间对应的授权目录。
+     * 获取当前有效的完整授权记录。
+     */
+    getGrant(workspaceId: string): DirectoryGrant | null;
+    /**
+     * 保留之前的授权路径查询接口。
      */
     getRoot(workspaceId: string): string | null;
     /**
-     * 撤销当前授权。
+     * 撤销当前会话授权。
      */
     revoke(): void;
 }
