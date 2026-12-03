@@ -12,7 +12,10 @@ export type { PathIntent, CheckedPath } from './security/index.js'
 
 export {
   FileMetadataReader,
+  DirectoryBrowser,
   classifyFile,
   getFileExtension,
   isHiddenName
 } from './discovery/index.js'
+
+export type { DirectoryGrant } from './security/index.js'

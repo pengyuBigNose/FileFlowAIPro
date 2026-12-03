@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
+exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
 var runtime_info_js_1 = require("./runtime/runtime_info.js");
 Object.defineProperty(exports, "getRuntimeInfo", { enumerable: true, get: function () { return runtime_info_js_1.getRuntimeInfo; } });
 var errors_js_1 = require("./errors.js");
@@ -17,6 +17,7 @@ var index_js_3 = require("./security/index.js");
 Object.defineProperty(exports, "PathGuard", { enumerable: true, get: function () { return index_js_3.PathGuard; } });
 var index_js_4 = require("./discovery/index.js");
 Object.defineProperty(exports, "FileMetadataReader", { enumerable: true, get: function () { return index_js_4.FileMetadataReader; } });
+Object.defineProperty(exports, "DirectoryBrowser", { enumerable: true, get: function () { return index_js_4.DirectoryBrowser; } });
 Object.defineProperty(exports, "classifyFile", { enumerable: true, get: function () { return index_js_4.classifyFile; } });
 Object.defineProperty(exports, "getFileExtension", { enumerable: true, get: function () { return index_js_4.getFileExtension; } });
 Object.defineProperty(exports, "isHiddenName", { enumerable: true, get: function () { return index_js_4.isHiddenName; } });

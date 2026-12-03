@@ -67,6 +67,10 @@ export class PathGuard {
     }
   }
 
+  assertAuthorization(grant: DirectoryGrant): void {
+    this.assertGrantCurrent(grant)
+  }
+
   /**
    * 重新验证工作空间根目录。
    */
@@ -89,9 +93,17 @@ export class PathGuard {
   /**
    * 执行完整路径检查。
    */
-  async check(workspaceId: string, relativePath: string, intent: PathIntent): Promise<CheckedPath> {
+  async check(
+    workspaceId: string,
+    relativePath: string,
+    intent: PathIntent,
+    expectedGrant?: DirectoryGrant
+  ): Promise<CheckedPath> {
     // 1. 优先检查授权，未授权时不访问目标文件。
     const grant = this.authorization.getAuthorization(workspaceId)
+    if (expectedGrant !== undefined && grant !== expectedGrant) {
+      throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Workspace authorization has changed')
+    }
     if (intent !== 'read-file' && intent !== 'list-directory' && intent !== 'create-preview') {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported path intent')
     }
@@ -192,7 +204,12 @@ export class PathGuard {
   async revalidate(checked: CheckedPath): Promise<CheckedPath> {
     this.assertGrantCurrent(checked.grant)
 
-    const latest = await this.check(checked.workspaceId, checked.relativePath, checked.intent)
+    const latest = await this.check(
+      checked.workspaceId,
+      checked.relativePath,
+      checked.intent,
+      checked.grant
+    )
 
     if (
       latest.grant !== checked.grant ||

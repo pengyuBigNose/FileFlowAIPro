@@ -17,46 +17,26 @@ import { ErrorCode, FileEntrySchema, type Workspace } from '@fileflow/protocol'
 
 describe('File Metadata Reader', () => {
   let temporaryRoot: string
-
   let workspaceRoot: string
-
   let outsideRoot: string
-
   let database: DatabaseManager
-
   let manager: WorkspaceManager
-
   let reader: FileMetadataReader
-
   let workspace: Workspace
-
   beforeEach(async () => {
     temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), 'fileflow-metadata-')))
-
     workspaceRoot = join(temporaryRoot, 'workspace')
-
     outsideRoot = join(temporaryRoot, 'outside')
-
     await mkdir(workspaceRoot)
-
     await mkdir(outsideRoot)
-
     await mkdir(join(workspaceRoot, 'papers'))
-
     await writeFile(join(workspaceRoot, 'papers', 'report.txt'), 'FileFlow AI')
-
     await writeFile(join(workspaceRoot, '.gitignore'), 'node_modules')
-
     await writeFile(join(workspaceRoot, 'empty.txt'), '')
-
     await writeFile(join(outsideRoot, 'secret.txt'), 'Synthetic external data')
-
     database = new DatabaseManager(':memory:')
-
     manager = new WorkspaceManager(new WorkspaceRepository(database))
-
     workspace = await manager.openDirectory(workspaceRoot)
-
     reader = new FileMetadataReader(new PathGuard(manager))
   })
 
@@ -209,10 +189,20 @@ describe('File Metadata Reader', () => {
 
   it('rejects authorization revoked during metadata reading', async () => {
     const pending = reader.read(workspace.id, 'papers/report.txt', 'file')
-
     manager.close()
-
     await expect(pending).rejects.toMatchObject({
+      code: ErrorCode.PERMISSION_DENIED
+    })
+  })
+
+  it('rejects metadata reads using an expired grant', async () => {
+    const grant = manager.getAuthorization(workspace.id)
+    manager.close()
+    const reopened = await manager.openDirectory(workspaceRoot)
+    expect(reopened.id).toBe(workspace.id)
+    await expect(
+      reader.read(workspace.id, 'papers/report.txt', 'file', grant)
+    ).rejects.toMatchObject({
       code: ErrorCode.PERMISSION_DENIED
     })
   })

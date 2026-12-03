@@ -13,6 +13,7 @@ import { parseRelativePath } from '../security/path_policy.js'
 import { inspectEntry } from '../security/filesystem_inspector.js'
 import { getFileIdentity, sameFileIdentity } from '../security/filesystem_identity.js'
 import { classifyFile, getFileExtension, isHiddenName } from './file_classifier.js'
+import type { DirectoryGrant } from '../security/permission_registry.js'
 
 /**
  * 将 BigInt 文件大小转换为安全的 JS number。
@@ -66,10 +67,9 @@ export class FileMetadataReader {
    */
   async read(
     workspaceId: string,
-
     relativePath: string,
-
-    kind: FileKind
+    kind: FileKind,
+    expectedGrant?: DirectoryGrant
   ): Promise<FileEntry> {
     if (kind !== 'file' && kind !== 'directory') {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported file entry kind')
@@ -89,10 +89,9 @@ export class FileMetadataReader {
     // 1. 检查文件访问授权与安全边界。
     const checked = await this.pathGuard.check(
       workspaceId,
-
       normalizedPath,
-
-      kind === 'file' ? 'read-file' : 'list-directory'
+      kind === 'file' ? 'read-file' : 'list-directory',
+      expectedGrant
     )
 
     // 2. 读取真实文件系统元数据。

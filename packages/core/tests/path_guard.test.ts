@@ -12,22 +12,14 @@ import { ErrorCode, type Workspace } from '@fileflow/protocol'
 
 describe('Path Guard', () => {
   let temporaryRoot: string
-
   let workspaceRoot: string
-
   let outsideRoot: string
-
   let database: DatabaseManager
-
   let manager: WorkspaceManager
-
   let guard: PathGuard
-
   let workspace: Workspace
-
   beforeEach(async () => {
     temporaryRoot = await realpath(await mkdtemp(join(tmpdir(), 'fileflow-security-')))
-
     workspaceRoot = join(temporaryRoot, 'workspace')
 
     outsideRoot = join(temporaryRoot, 'outside')
@@ -360,19 +352,23 @@ describe('Path Guard', () => {
 
   it('rejects protected application directories', async () => {
     const protectedRoot = join(workspaceRoot, 'app-data')
-
     await mkdir(protectedRoot)
-
-    await writeFile(
-      join(protectedRoot, 'settings.json'),
-
-      '{}'
-    )
-
+    await writeFile(join(protectedRoot, 'settings.json'), '{}')
     const protectedGuard = new PathGuard(manager, [protectedRoot])
-
     await expect(
       protectedGuard.check(workspace.id, 'app-data/settings.json', 'read-file')
+    ).rejects.toMatchObject({
+      code: ErrorCode.PERMISSION_DENIED
+    })
+  })
+
+  it('rejects a stale expected grant after reauthorization', async () => {
+    const initial = await guard.check(workspace.id, 'data/report.txt', 'read-file')
+    manager.close()
+    const reopened = await manager.openDirectory(workspaceRoot)
+    expect(reopened.id).toBe(workspace.id)
+    await expect(
+      guard.check(workspace.id, 'data/report.txt', 'read-file', initial.grant)
     ).rejects.toMatchObject({
       code: ErrorCode.PERMISSION_DENIED
     })

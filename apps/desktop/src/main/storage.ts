@@ -7,7 +7,8 @@ import {
   WorkspaceRepository,
   WorkspaceManager,
   SettingsRepository,
-  PathGuard
+  PathGuard,
+  DirectoryBrowser
 } from '@fileflow/core'
 
 interface AppStorage {
@@ -15,6 +16,7 @@ interface AppStorage {
   workspace: WorkspaceManager
   settings: SettingsRepository
   pathGuard: PathGuard
+  directoryBrowser: DirectoryBrowser
 }
 let storage: AppStorage | null = null
 
@@ -31,11 +33,13 @@ export function initializeStorage(): AppStorage {
   const workspace = new WorkspaceManager(workspaceRepository)
   try {
     const protectedRoots = [realpathSync(app.getPath('userData'))]
+    const pathGuard = new PathGuard(workspace, protectedRoots)
     storage = {
       database,
       workspace,
       settings: new SettingsRepository(database),
-      pathGuard: new PathGuard(workspace, protectedRoots)
+      pathGuard: new PathGuard(workspace, protectedRoots),
+      directoryBrowser: new DirectoryBrowser(pathGuard)
     }
     return storage
   } catch (error) {

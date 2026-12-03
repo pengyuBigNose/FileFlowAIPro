@@ -273,6 +273,56 @@
 - [ ] 文件浏览器 UI
 - [ ] 1,000 / 10,000 文件性能测试
 
+
+### Sprint 05.1 — File Protocol & Metadata
+
+> 状态：当前开发
+>
+> 目标：建立统一、安全、类型明确的文件元数据基础设施。
+
+#### Protocol
+
+- [ ] FileCategory Schema
+- [ ] FileKind Schema
+- [ ] FileMetadata Schema
+- [ ] RelativeFilePath Schema
+- [ ] RegularFileEntry Schema
+- [ ] DirectoryEntry Schema
+- [ ] FileEntry Discriminated Union
+
+#### Core
+
+- [ ] File Classifier 文件类型分类器
+- [ ] File Extension Normalization
+- [ ] Extension Category Mapping
+- [ ] Hidden Name Detection
+- [ ] File Metadata Reader
+- [ ] File Size Normalization
+- [ ] File Timestamp Extraction
+- [ ] Path Guard Integration
+- [ ] File Identity Validation
+- [ ] Authorization Revalidation
+- [ ] Discovery Public API
+
+#### Testing
+
+- [ ] File Protocol Tests (11)
+- [ ] File Classifier Tests (25)
+- [ ] File Metadata Tests (15)
+- [ ] Security Regression Tests
+- [ ] Workspace Regression Tests
+- [ ] TypeScript Check
+- [ ] Git Commit
+
+#### Deferred
+
+- [ ] Windows Hidden Attribute Detection
+- [ ] MIME / Magic Number Detection
+- [ ] Persistent Logical File Identity
+- [ ] Metadata Cache
+- [ ] Batch Metadata Optimization
+
+
 ### Sprint 06 — Hash & Duplicate Engine
 
 - [ ] SHA-256 内容哈希
