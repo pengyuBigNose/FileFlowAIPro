@@ -19,3 +19,20 @@ export {
 } from './discovery/index.js'
 
 export type { DirectoryGrant } from './security/index.js'
+
+export {
+  DirectoryScanner,
+  ScanManager,
+  createScanProgress,
+  createScanPolicy,
+  DEFAULT_SCAN_POLICY
+} from './discovery/index.js'
+
+export type {
+  ScanOutcome,
+  ScanResult,
+  ScanPolicy,
+  ScanProgressListener
+} from './discovery/index.js'
+
+export { FileCatalogService, calculateFileStatistics } from './discovery/index.js'

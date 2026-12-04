@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
+exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
 var runtime_info_js_1 = require("./runtime/runtime_info.js");
 Object.defineProperty(exports, "getRuntimeInfo", { enumerable: true, get: function () { return runtime_info_js_1.getRuntimeInfo; } });
 var errors_js_1 = require("./errors.js");
@@ -21,4 +21,13 @@ Object.defineProperty(exports, "DirectoryBrowser", { enumerable: true, get: func
 Object.defineProperty(exports, "classifyFile", { enumerable: true, get: function () { return index_js_4.classifyFile; } });
 Object.defineProperty(exports, "getFileExtension", { enumerable: true, get: function () { return index_js_4.getFileExtension; } });
 Object.defineProperty(exports, "isHiddenName", { enumerable: true, get: function () { return index_js_4.isHiddenName; } });
+var index_js_5 = require("./discovery/index.js");
+Object.defineProperty(exports, "DirectoryScanner", { enumerable: true, get: function () { return index_js_5.DirectoryScanner; } });
+Object.defineProperty(exports, "ScanManager", { enumerable: true, get: function () { return index_js_5.ScanManager; } });
+Object.defineProperty(exports, "createScanProgress", { enumerable: true, get: function () { return index_js_5.createScanProgress; } });
+Object.defineProperty(exports, "createScanPolicy", { enumerable: true, get: function () { return index_js_5.createScanPolicy; } });
+Object.defineProperty(exports, "DEFAULT_SCAN_POLICY", { enumerable: true, get: function () { return index_js_5.DEFAULT_SCAN_POLICY; } });
+var index_js_6 = require("./discovery/index.js");
+Object.defineProperty(exports, "FileCatalogService", { enumerable: true, get: function () { return index_js_6.FileCatalogService; } });
+Object.defineProperty(exports, "calculateFileStatistics", { enumerable: true, get: function () { return index_js_6.calculateFileStatistics; } });
 //# sourceMappingURL=index.js.map

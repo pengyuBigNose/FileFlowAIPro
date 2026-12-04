@@ -1,3 +1,5 @@
+'目录浏览逻辑'
+
 import { opendir } from 'node:fs/promises'
 
 import {
@@ -12,18 +14,12 @@ import {
 } from '@fileflow/protocol'
 
 import { CoreError } from '../errors.js'
-
 import type { CheckedPath, PathGuard } from '../security/path_guard.js'
-
 import type { DirectoryGrant } from '../security/permission_registry.js'
-
-import { parseRelativePath } from '../security/path_policy.js'
-
 import { normalizeFilesystemError } from '../security/filesystem_inspector.js'
-
 import { isHiddenName } from './file_classifier.js'
-
 import { FileMetadataReader } from './file_metadata.js'
+import { buildChildPath } from './directory_entry.js'
 
 /**
  * 尚未经过完整元数据校验的目录候选项。
@@ -32,7 +28,6 @@ import { FileMetadataReader } from './file_metadata.js'
  */
 interface DirectoryCandidate {
   name: string
-
   kind: FileKind | null
 }
 
@@ -45,51 +40,18 @@ interface DirectoryCandidate {
  */
 function compareCandidates(first: DirectoryCandidate, second: DirectoryCandidate): number {
   const firstRank = first.kind === 'directory' ? 0 : 1
-
   const secondRank = second.kind === 'directory' ? 0 : 1
 
   if (firstRank !== secondRank) {
     return firstRank - secondRank
   }
-
   if (first.name < second.name) {
     return -1
   }
-
   if (first.name > second.name) {
     return 1
   }
-
   return 0
-}
-
-/**
- * 检查枚举返回的原始文件名称。
- *
- * POSIX 系统允许文件名包含反斜杠，
- * 但 FileFlow 将反斜杠视为路径分隔符。
- *
- * 因此必须拒绝此类名称，不能直接规范化。
- */
-function validateEntryName(name: string): void {
-  if (/[\\/\uFFFD]/.test(name)) {
-    throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported directory entry name')
-  }
-
-  const segments = parseRelativePath(name)
-
-  if (segments.length !== 1 || segments[0] !== name) {
-    throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Invalid directory entry name')
-  }
-}
-
-/**
- * 构造协议使用的相对路径。
- */
-function buildChildPath(parent: string, name: string): string {
-  validateEntryName(name)
-
-  return parent === '.' ? name : `${parent}/${name}`
 }
 
 /**

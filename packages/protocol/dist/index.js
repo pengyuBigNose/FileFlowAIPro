@@ -21,4 +21,6 @@ __exportStar(require("./workspace.js"), exports);
 __exportStar(require("./settings.js"), exports);
 __exportStar(require("./file.js"), exports);
 __exportStar(require("./directory.js"), exports);
+__exportStar(require("./scan.js"), exports);
+__exportStar(require("./catalog.js"), exports);
 //# sourceMappingURL=index.js.map

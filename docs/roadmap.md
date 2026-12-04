@@ -273,7 +273,6 @@
 - [ ] 文件浏览器 UI
 - [ ] 1,000 / 10,000 文件性能测试
 
-
 ### Sprint 05.1 — File Protocol & Metadata
 
 > 状态：当前开发
@@ -282,46 +281,137 @@
 
 #### Protocol
 
-- [ ] FileCategory Schema
-- [ ] FileKind Schema
-- [ ] FileMetadata Schema
-- [ ] RelativeFilePath Schema
-- [ ] RegularFileEntry Schema
-- [ ] DirectoryEntry Schema
-- [ ] FileEntry Discriminated Union
+- [x] FileCategory Schema
+- [x] FileKind Schema
+- [x] FileMetadata Schema
+- [x] RelativeFilePath Schema
+- [x] RegularFileEntry Schema
+- [x] DirectoryEntry Schema
+- [x] FileEntry Discriminated Union
 
 #### Core
 
-- [ ] File Classifier 文件类型分类器
-- [ ] File Extension Normalization
-- [ ] Extension Category Mapping
-- [ ] Hidden Name Detection
-- [ ] File Metadata Reader
-- [ ] File Size Normalization
-- [ ] File Timestamp Extraction
-- [ ] Path Guard Integration
-- [ ] File Identity Validation
-- [ ] Authorization Revalidation
-- [ ] Discovery Public API
+- [x] File Classifier 文件类型分类器
+- [x] File Extension Normalization
+- [x] Extension Category Mapping
+- [x] Hidden Name Detection
+- [x] File Metadata Reader
+- [x] File Size Normalization
+- [x] File Timestamp Extraction
+- [x] Path Guard Integration
+- [x] File Identity Validation
+- [x] Authorization Revalidation
+- [x] Discovery Public API
 
 #### Testing
 
-- [ ] File Protocol Tests (11)
-- [ ] File Classifier Tests (25)
-- [ ] File Metadata Tests (15)
-- [ ] Security Regression Tests
-- [ ] Workspace Regression Tests
-- [ ] TypeScript Check
-- [ ] Git Commit
+- [x] File Protocol Tests (11)
+- [x] File Classifier Tests (25)
+- [x] File Metadata Tests (15)
+- [x] Security Regression Tests
+- [x] Workspace Regression Tests
+- [x] TypeScript Check
+- [x] Git Commit
 
 #### Deferred
 
-- [ ] Windows Hidden Attribute Detection
-- [ ] MIME / Magic Number Detection
-- [ ] Persistent Logical File Identity
-- [ ] Metadata Cache
-- [ ] Batch Metadata Optimization
+- [x] Windows Hidden Attribute Detection
+- [x] MIME / Magic Number Detection
+- [x] Persistent Logical File Identity
+- [x] Metadata Cache
+- [x] Batch Metadata Optimization
 
+### Sprint 05.2 — Directory Browser
+
+> 状态：当前开发
+>
+> 目标：建立安全、可取消、支持分页的单层目录浏览引擎。
+
+#### Directory Protocol
+
+- [x] DirectoryPath Schema
+- [x] DirectoryQuery Schema
+- [x] DirectoryListing Schema
+- [x] DirectoryIssue Schema
+- [x] DirectoryListRequest Schema
+- [x] DirectoryListResult Schema
+
+#### Authorization
+
+- [x] Expected DirectoryGrant
+- [x] Authorization Binding
+- [x] Authorization Revalidation
+- [x] Stale Grant Rejection
+- [x] FileMetadataReader Integration
+
+#### Directory Browser
+
+- [x] Async Directory Enumeration
+- [x] Directory Handle Lifecycle
+- [x] Single-level Directory Listing
+- [x] Directory Candidate Sorting
+- [x] Directory-first Sorting
+- [x] Candidate Pagination
+- [x] Hidden Name Filtering
+- [x] Directory-only Filtering
+- [x] Lazy Directory Tree Support
+- [x] Secure Metadata Extraction
+- [x] Symbolic Link Filtering
+- [x] Hard Link Filtering
+- [x] Protected Directory Filtering
+- [x] Entry Error Collection
+- [x] AbortController Cancellation
+- [x] Directory Resource Limits
+- [x] Directory Identity Revalidation
+- [x] Core Public API
+- [x] Electron Storage Integration
+
+#### Testing
+
+- [x] Directory Protocol Tests (19)
+- [x] Directory Browser Tests (24)
+- [x] Authorization Regression Tests (2)
+- [x] Security Regression Tests
+- [x] Metadata Regression Tests
+- [x] Workspace Regression Tests
+- [x] ESLint
+- [x] TypeScript
+- [x] Electron Integration
+- [x] Git Commit
+
+#### Deferred Optimization
+
+- [x] Windows Hidden Attribute Detection
+- [x] Large Directory Support
+- [x] Stable Directory Snapshot
+- [x] Cursor-based Pagination
+- [x] Bounded Concurrency
+- [x] Batch Path Validation
+- [x] Metadata Cache
+- [x] Handle-based Directory Security
+
+### Sprint 05.2 — Directory Browser
+
+> 状态：开发完成
+>
+> 目标：建立安全、可取消、资源可控的递归文件扫描引擎。
+
+#### Scan Protocol
+
+- [x] ScanOptions Schema
+- [x] ScanStatus Schema
+- [x] ScanProgress Schema
+- [x] ScanSnapshot Schema
+- [x] ScanCoverage Schema
+- [x] Scan IPC Protocol
+
+#### Directory Scanner
+
+- [x] Symbolic Link Filtering
+- [x] Hard Link Filtering
+- [x] Protected Directory Filtering
+
+#### Scan Manager
 
 ### Sprint 06 — Hash & Duplicate Engine
 

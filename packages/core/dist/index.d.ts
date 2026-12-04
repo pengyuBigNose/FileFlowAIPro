@@ -6,4 +6,7 @@ export { PathGuard } from './security/index.js';
 export type { PathIntent, CheckedPath } from './security/index.js';
 export { FileMetadataReader, DirectoryBrowser, classifyFile, getFileExtension, isHiddenName } from './discovery/index.js';
 export type { DirectoryGrant } from './security/index.js';
+export { DirectoryScanner, ScanManager, createScanProgress, createScanPolicy, DEFAULT_SCAN_POLICY } from './discovery/index.js';
+export type { ScanOutcome, ScanResult, ScanPolicy, ScanProgressListener } from './discovery/index.js';
+export { FileCatalogService, calculateFileStatistics } from './discovery/index.js';
 //# sourceMappingURL=index.d.ts.map

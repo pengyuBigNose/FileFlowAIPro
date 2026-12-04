@@ -38,9 +38,18 @@ type AuthorizationSource = Pick<WorkspaceManager, 'getAuthorization'>
 export class PathGuard {
   constructor(
     private readonly authorization: AuthorizationSource,
-
     private readonly protectedRoots: readonly string[] = []
   ) {}
+
+  /**
+   * 捕获当前会话的授权对象。
+   *
+   * 扫描任务创建时同步调用，
+   * 整个任务始终绑定该对象。
+   */
+  captureAuthorization(workspaceId: string): DirectoryGrant {
+    return this.authorization.getAuthorization(workspaceId)
+  }
 
   /**
    * 防止访问 FileFlow 自己的数据库、

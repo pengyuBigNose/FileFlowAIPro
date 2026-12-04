@@ -66,6 +66,10 @@ async function selectDirectory(
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'No directory was selected')
     }
     await manager.openDirectory(selectedPath, canCommit)
+    const storage = getStorage()
+    // 新的工作空间授权建立后，使旧授权对应的扫描任务失效。
+    storage.scanManager.invalidateStale()
+    storage.catalogService.invalidateStale() // 清除缓存索引
     return {
       selected: true,
       snapshot: manager.getSnapshot()
@@ -109,8 +113,14 @@ export function registerWorkspaceHandlers(): void {
         if (selecting) {
           throw new CoreError(ErrorCode.CONFLICT, 'A directory selection is in progress')
         }
-        const manager = getStorage().workspace
-        manager.close()
+        const storage = getStorage()
+        const manager = storage.workspace
+        try {
+          manager.close()
+        } finally {
+          storage.scanManager.invalidateStale()
+          storage.catalogService.invalidateStale()
+        }
         return manager.getSnapshot()
       }
     )

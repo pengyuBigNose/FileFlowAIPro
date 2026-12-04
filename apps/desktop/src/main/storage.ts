@@ -8,7 +8,9 @@ import {
   WorkspaceManager,
   SettingsRepository,
   PathGuard,
-  DirectoryBrowser
+  DirectoryBrowser,
+  ScanManager,
+  FileCatalogService
 } from '@fileflow/core'
 
 interface AppStorage {
@@ -17,6 +19,8 @@ interface AppStorage {
   settings: SettingsRepository
   pathGuard: PathGuard
   directoryBrowser: DirectoryBrowser
+  scanManager: ScanManager
+  catalogService: FileCatalogService
 }
 let storage: AppStorage | null = null
 
@@ -29,17 +33,22 @@ export function initializeStorage(): AppStorage {
   }
   const databasePath = join(app.getPath('userData'), 'data', 'fileflow.db')
   const database = new DatabaseManager(databasePath)
-  const workspaceRepository = new WorkspaceRepository(database)
-  const workspace = new WorkspaceManager(workspaceRepository)
+
   try {
+    const workspaceRepository = new WorkspaceRepository(database)
+    const workspace = new WorkspaceManager(workspaceRepository)
     const protectedRoots = [realpathSync(app.getPath('userData'))]
     const pathGuard = new PathGuard(workspace, protectedRoots)
+    const scanManager = new ScanManager(pathGuard)
+    const catalogService = new FileCatalogService(scanManager, pathGuard)
     storage = {
       database,
       workspace,
       settings: new SettingsRepository(database),
-      pathGuard: new PathGuard(workspace, protectedRoots),
-      directoryBrowser: new DirectoryBrowser(pathGuard)
+      pathGuard: pathGuard,
+      directoryBrowser: new DirectoryBrowser(pathGuard),
+      scanManager: scanManager,
+      catalogService: catalogService
     }
     return storage
   } catch (error) {
@@ -65,6 +74,8 @@ export function closeStorage(): void {
   if (!storage) {
     return
   }
-  storage.database.close()
+  storage.catalogService.clear() // 清除缓存索引
+  storage.scanManager.dispose() // 释放扫描管理器
+  storage.database.close() // 关闭数据库连接
   storage = null
 }
