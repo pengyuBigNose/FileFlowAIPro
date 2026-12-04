@@ -3,6 +3,7 @@
 import { registerAppHandlers } from './app'
 import { registerWorkspaceHandlers } from './workspace'
 import { registerSettingsHandlers } from './settings'
+import { registerDiscoveryHandlers } from './discovery'
 
 let registered = false
 
@@ -19,6 +20,7 @@ export function registerIpcHandlers(): void {
   registerSettingsHandlers()
   registerAppHandlers()
   registerWorkspaceHandlers()
+  registerDiscoveryHandlers()
 
   registered = true
 }

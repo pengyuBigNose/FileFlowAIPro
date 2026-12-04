@@ -16,5 +16,21 @@ export const IPC_CHANNELS = {
   SETTINGS: {
     GET: 'settings:get', // 获取设置
     UPDATE: 'settings:update' // 更新设置
+  },
+  FILES: {
+    LIST_DIRECTORY: 'files:list-directory'
+  },
+
+  SCAN: {
+    START: 'scan:start',
+    GET_CURRENT: 'scan:get-current',
+    GET_SNAPSHOT: 'scan:get-snapshot',
+    CANCEL: 'scan:cancel'
+  },
+
+  CATALOG: {
+    GET_SUMMARY: 'catalog:get-summary',
+    QUERY: 'catalog:query',
+    LOOKUP: 'catalog:lookup'
   }
 } as const

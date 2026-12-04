@@ -13,6 +13,8 @@ import { useAppStore } from '../../app/store'
 import { RuntimeStatusCard } from './RuntimeStatusCard'
 import { useWorkspaceStore } from '../workspace/store'
 import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
+import { DashboardFileStatistics } from '../files/components/ScanPanel'
+import { useDiscoveryStore } from '../files/store'
 
 export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
@@ -20,12 +22,13 @@ export function DashboardPage(): ReactElement {
   const workspaceBusy = useWorkspaceStore((state) => state.busy)
   const workspaceError = useWorkspaceStore((state) => state.error)
   const { t } = useTranslation(['dashboard', 'workspace', 'errors'])
+  const discoveredFileCount = useDiscoveryStore((state) => state.summary?.statistics.totalFiles)
 
   const statistics = [
     {
       title: t('totalFiles'),
       icon: <FileOutlined />,
-      value: 0
+      value: discoveredFileCount ?? '—'
     },
     {
       title: t('duplicateFiles'),
@@ -101,6 +104,8 @@ export function DashboardPage(): ReactElement {
         />
       )}
       <WorkspaceCard />
+
+      <DashboardFileStatistics />
 
       <RuntimeStatusCard />
 

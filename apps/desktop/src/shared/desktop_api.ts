@@ -4,7 +4,16 @@ import type {
   WorkspaceSnapshot,
   WorkspaceSelection,
   AppSettings,
-  SettingsSnapshot
+  SettingsSnapshot,
+  DirectoryQuery,
+  DirectoryListing,
+  ScanOptions,
+  ScanSnapshot,
+  CatalogQuery,
+  CatalogLookup,
+  CatalogPage,
+  CatalogSummary,
+  FileEntry
 } from '@fileflow/protocol'
 
 /**
@@ -32,6 +41,23 @@ export interface SettingsAPI {
   update(settings: AppSettings): Promise<Result<SettingsSnapshot>>
 }
 
+export interface FilesAPI {
+  listDirectory(query: DirectoryQuery): Promise<Result<DirectoryListing>>
+}
+
+export interface ScanAPI {
+  start(options: ScanOptions): Promise<Result<ScanSnapshot>>
+  getCurrent(workspaceId: string): Promise<Result<ScanSnapshot | null>>
+  getSnapshot(taskId: string): Promise<Result<ScanSnapshot>>
+  cancel(taskId: string): Promise<Result<ScanSnapshot>>
+}
+
+export interface CatalogAPI {
+  getSummary(workspaceId: string): Promise<Result<CatalogSummary | null>>
+  query(query: CatalogQuery): Promise<Result<CatalogPage>>
+  lookup(query: CatalogLookup): Promise<Result<FileEntry | null>>
+}
+
 /**
  * Renderer 可以访问的全部 Desktop API。
  */
@@ -40,4 +66,7 @@ export interface DesktopAPI {
   readonly app: AppAPI
   readonly workspace: WorkspaceAPI
   readonly settings: SettingsAPI
+  readonly files: FilesAPI
+  readonly scan: ScanAPI
+  readonly catalog: CatalogAPI
 }
