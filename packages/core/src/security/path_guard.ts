@@ -8,6 +8,8 @@ import type { DirectoryGrant } from './permission_registry.js'
 import { parseRelativePath, isPathWithinRoot, resolveWorkspacePath } from './path_policy.js'
 import { getFileIdentity, sameFileIdentity, type FileIdentity } from './filesystem_identity.js'
 import { inspectEntry, lstatOrNull } from './filesystem_inspector.js'
+import { profileAsync } from '../observability/performance_profiler.js'
+
 export type PathIntent = 'read-file' | 'list-directory' | 'create-preview'
 
 /**
@@ -66,6 +68,21 @@ export class PathGuard {
     }
   }
 
+  async check(
+    workspaceId: string,
+    relativePath: string,
+    intent: PathIntent,
+    expectedGrant?: DirectoryGrant
+  ): Promise<CheckedPath> {
+    return profileAsync('path.check', () =>
+      this.checkInternal(workspaceId, relativePath, intent, expectedGrant)
+    )
+  }
+
+  async revalidate(checked: CheckedPath): Promise<CheckedPath> {
+    return profileAsync('path.revalidate', () => this.revalidateInternal(checked))
+  }
+
   /**
    * 确认当前请求所属的授权仍然有效。
    */
@@ -102,7 +119,7 @@ export class PathGuard {
   /**
    * 执行完整路径检查。
    */
-  async check(
+  private async checkInternal(
     workspaceId: string,
     relativePath: string,
     intent: PathIntent,
@@ -210,9 +227,8 @@ export class PathGuard {
    * 在后续实际执行操作之前，
    * 对已检查的路径重新进行完整检查。
    */
-  async revalidate(checked: CheckedPath): Promise<CheckedPath> {
+  async revalidateInternal(checked: CheckedPath): Promise<CheckedPath> {
     this.assertGrantCurrent(checked.grant)
-
     const latest = await this.check(
       checked.workspaceId,
       checked.relativePath,

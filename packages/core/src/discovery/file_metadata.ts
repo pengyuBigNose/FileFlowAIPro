@@ -14,6 +14,7 @@ import { inspectEntry } from '../security/filesystem_inspector.js'
 import { getFileIdentity, sameFileIdentity } from '../security/filesystem_identity.js'
 import { classifyFile, getFileExtension, isHiddenName } from './file_classifier.js'
 import type { DirectoryGrant } from '../security/permission_registry.js'
+import { profileAsync } from '../observability/performance_profiler.js'
 
 /**
  * 将 BigInt 文件大小转换为安全的 JS number。
@@ -59,13 +60,24 @@ function extractMetadata(name: string, metadata: BigIntStats): FileMetadata {
 export class FileMetadataReader {
   constructor(private readonly pathGuard: PathGuard) {}
 
+  async read(
+    workspaceId: string,
+    relativePath: string,
+    kind: FileKind,
+    expectedGrant?: DirectoryGrant
+  ): Promise<FileEntry> {
+    return profileAsync('metadata.read', () =>
+      this.readInternal(workspaceId, relativePath, kind, expectedGrant)
+    )
+  }
+
   /**
    * 读取一个经过授权的文件或目录。
    *
    * 工作空间根目录不属于普通 FileEntry，
    * 因此这里不允许使用 "."。
    */
-  async read(
+  async readInternal(
     workspaceId: string,
     relativePath: string,
     kind: FileKind,
@@ -77,11 +89,8 @@ export class FileMetadataReader {
 
     // 统一将路径转换为协议使用的正斜杠格式。
     const segments = parseRelativePath(relativePath)
-
     const normalizedPath = segments.join('/')
-
     const name = segments.at(-1)
-
     if (!name) {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'File name is required')
     }

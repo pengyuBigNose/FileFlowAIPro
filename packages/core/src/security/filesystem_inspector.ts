@@ -7,6 +7,7 @@ import { ErrorCode } from '@fileflow/protocol'
 
 import { CoreError } from '../errors.js'
 import { getFileIdentity, sameFileIdentity } from './filesystem_identity.js'
+import { profileAsync } from '../observability/performance_profiler.js'
 
 /**
  * 将文件系统异常转换为标准 CoreError。
@@ -38,9 +39,7 @@ export function normalizeFilesystemError(error: unknown): never {
  */
 export async function lstatOrNull(path: string): Promise<BigIntStats | null> {
   try {
-    return await lstat(path, {
-      bigint: true
-    })
+    return await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code
 
@@ -57,9 +56,10 @@ export async function lstatOrNull(path: string): Promise<BigIntStats | null> {
  */
 export async function inspectEntry(path: string): Promise<BigIntStats> {
   try {
-    const before = await lstat(path, {
-      bigint: true
-    })
+    // const before = await lstat(path, {
+    //   bigint: true
+    // })
+    const before = await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
 
     if (before.isSymbolicLink()) {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Symbolic links are not allowed')
@@ -75,7 +75,7 @@ export async function inspectEntry(path: string): Promise<BigIntStats> {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Hard-linked files are not allowed')
     }
 
-    const canonicalPath = await realpath(path)
+    const canonicalPath = await profileAsync('filesystem.realpath', () => realpath(path))
 
     // 要求使用规范化后的实际路径名称。
     if (canonicalPath !== path) {

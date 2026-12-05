@@ -36,3 +36,7 @@ export type {
 } from './discovery/index.js'
 
 export { FileCatalogService, calculateFileStatistics } from './discovery/index.js'
+
+export { PerformanceProfiler, runWithProfiler, profileAsync } from './observability/index.js'
+
+export type { PerformanceOperation, OperationMetrics } from './observability/index.js'

@@ -19,6 +19,7 @@ import { FileMetadataReader } from './file_metadata.js'
 import { isHiddenName } from './file_classifier.js'
 import { buildChildPath } from './directory_entry.js'
 import { createScanPolicy, type ScanPolicy } from './scan_policy.js'
+import { profileAsync } from '../observability/performance_profiler.js'
 
 /**
  * 待遍历的目录。
@@ -316,10 +317,9 @@ export class DirectoryScanner {
         if (visitedDirectories.has(identityKey)) {
           throw new CoreError(ErrorCode.CONFLICT, 'Directory identity has already been visited')
         }
-        handle = await opendir(checked.absolutePath, {
-          recursive: false,
-          bufferSize: 32
-        })
+        handle = await profileAsync('filesystem.opendir', () =>
+          opendir(checked.absolutePath, { recursive: false, bufferSize: 32 })
+        )
 
         visitedDirectories.add(identityKey)
       } catch (error) {
@@ -372,7 +372,7 @@ export class DirectoryScanner {
 
         while (true) {
           assertActive()
-          const dirent = await handle.read()
+          const dirent = await profileAsync('filesystem.directory.read', () => handle.read())
           assertActive()
           if (dirent === null) {
             fullyEnumerated = true
@@ -458,7 +458,7 @@ export class DirectoryScanner {
         normalizeFilesystemError(error)
       } finally {
         // 正常结束、异常或取消均释放目录句柄。
-        await handle.close()
+        await profileAsync('filesystem.directory.close', () => handle.close())
       }
 
       assertActive()

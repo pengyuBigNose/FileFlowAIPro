@@ -1,0 +1,356 @@
+{
+  "schemaVersion": 1,
+  "reportId": "0457f2ee-c04a-4e1b-a76a-35139a70e48a",
+  "generatedAt": "2026-12-05T11:13:10.120Z",
+  "benchmark": "fileflow-discovery-baseline",
+  "git": {
+    "revision": "601bd1ada36e09ae4b8799ecf3c5b380f2183f66",
+    "dirty": true
+  },
+  "environment": {
+    "nodeVersion": "v24.15.0",
+    "uvVersion": "1.51.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "osRelease": "10.0.26300",
+    "cpuModel": "AMD Ryzen 7 6800H with Radeon Graphics         ",
+    "logicalCPUs": 16,
+    "systemMemoryBytes": 16371302400,
+    "uvThreadpoolSize": null
+  },
+  "options": {
+    "files": 100,
+    "shape": "wide",
+    "concurrency": 4,
+    "runs": 1,
+    "profile": "on"
+  },
+  "scanPolicy": {
+    "maxEntries": 50000,
+    "maxDepth": 32,
+    "concurrency": 4,
+    "progressIntervalMs": 150
+  },
+  "dataset": {
+    "shape": "wide",
+    "files": 100,
+    "directories": 1,
+    "entries": 101,
+    "depth": 1,
+    "totalBytes": "12800"
+  },
+  "summary": {
+    "medianScanMs": 551.1101,
+    "medianFilesPerSecond": 181.4519458090135,
+    "medianEntriesPerSecond": 183.26646526710363,
+    "medianCatalogBuildMs": 2.906500000000051,
+    "medianDirectoryMs": 27.797199999999975,
+    "maximumSampledRSSBytes": 74612736
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "scan": {
+        "status": "completed",
+        "coverage": "complete",
+        "progress": {
+          "examinedEntries": 101,
+          "files": 100,
+          "directories": 1,
+          "scannedDirectories": 2,
+          "hiddenSkipped": 0,
+          "depthLimitedDirectories": 0,
+          "entryLimitReached": false,
+          "currentDirectory": null,
+          "elapsedMs": 549,
+          "issues": []
+        },
+        "elapsedMs": 551.1101,
+        "filesPerSecond": 181.4519458090135,
+        "entriesPerSecond": 183.26646526710363
+      },
+      "resources": {
+        "elapsedMs": 551.1101,
+        "cpu": {
+          "userMs": 516,
+          "systemMs": 562,
+          "totalMs": 1078,
+          "utilizationPercent": 195.60519758211655
+        },
+        "memory": {
+          "samples": 6,
+          "rssBeforeBytes": 62361600,
+          "rssAfterBytes": 73900032,
+          "sampledPeakRSSBytes": 74612736,
+          "heapBeforeBytes": 10739504,
+          "heapAfterBytes": 13748064,
+          "sampledPeakHeapBytes": 18172488
+        },
+        "eventLoop": {
+          "resolutionMs": 20,
+          "samples": 27,
+          "meanMs": 19.836624592592592,
+          "p95Ms": 20.119551,
+          "maxMs": 20.135935
+        }
+      },
+      "operations": [
+        {
+          "operation": "path.check",
+          "calls": 262,
+          "errors": 0,
+          "totalMs": 1354.0320000000015,
+          "averageMs": 5.168061068702296,
+          "p95Ms": 6.275071,
+          "maxMs": 7.659899999999993
+        },
+        {
+          "operation": "metadata.read",
+          "calls": 101,
+          "errors": 0,
+          "totalMs": 1152.1566000000003,
+          "averageMs": 11.407491089108913,
+          "p95Ms": 12.468223,
+          "maxMs": 13.321299999999951
+        },
+        {
+          "operation": "path.revalidate",
+          "calls": 159,
+          "errors": 0,
+          "totalMs": 769.5146000000001,
+          "averageMs": 4.839714465408806,
+          "p95Ms": 6.082559,
+          "maxMs": 6.6684999999999945
+        },
+        {
+          "operation": "filesystem.realpath",
+          "calls": 1342,
+          "errors": 0,
+          "totalMs": 306.08169999999956,
+          "averageMs": 0.2280787630402381,
+          "p95Ms": 0.395007,
+          "maxMs": 1.080500000000029
+        },
+        {
+          "operation": "filesystem.lstat",
+          "calls": 1342,
+          "errors": 0,
+          "totalMs": 71.17890000000267,
+          "averageMs": 0.05303941877794536,
+          "p95Ms": 0.102527,
+          "maxMs": 0.3690000000000282
+        },
+        {
+          "operation": "filesystem.directory.read",
+          "calls": 103,
+          "errors": 0,
+          "totalMs": 2.707200000000114,
+          "averageMs": 0.026283495145632173,
+          "p95Ms": 0.129215,
+          "maxMs": 1.0353000000000065
+        },
+        {
+          "operation": "filesystem.opendir",
+          "calls": 2,
+          "errors": 0,
+          "totalMs": 0.5226999999999862,
+          "averageMs": 0.2613499999999931,
+          "p95Ms": 0.288511,
+          "maxMs": 0.28829999999999245
+        },
+        {
+          "operation": "filesystem.directory.close",
+          "calls": 2,
+          "errors": 0,
+          "totalMs": 0.15780000000000882,
+          "averageMs": 0.07890000000000441,
+          "p95Ms": 0.116735,
+          "maxMs": 0.11669999999998026
+        }
+      ],
+      "catalog": {
+        "buildMs": 2.906500000000051,
+        "statistics": {
+          "totalEntries": 101,
+          "totalFiles": 100,
+          "totalDirectories": 1,
+          "totalBytes": "12800",
+          "hiddenEntries": 0,
+          "categories": [
+            {
+              "category": "document",
+              "count": 40,
+              "totalBytes": "5120"
+            },
+            {
+              "category": "image",
+              "count": 20,
+              "totalBytes": "2560"
+            },
+            {
+              "category": "audio",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "video",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "archive",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "spreadsheet",
+              "count": 20,
+              "totalBytes": "2560"
+            },
+            {
+              "category": "presentation",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "code",
+              "count": 20,
+              "totalBytes": "2560"
+            },
+            {
+              "category": "data",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "executable",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "other",
+              "count": 0,
+              "totalBytes": "0"
+            }
+          ]
+        },
+        "queries": [
+          {
+            "name": "all-files",
+            "samplesMs": [
+              2.7735000000000127,
+              0.6568999999999505,
+              0.64549999999997,
+              0.6233999999999469,
+              0.6313999999999851
+            ],
+            "medianMs": 0.64549999999997,
+            "totalMatches": 100
+          },
+          {
+            "name": "filename-search",
+            "samplesMs": [
+              0.6691000000000713,
+              0.545400000000086,
+              0.6592999999999165,
+              0.755100000000084,
+              0.6439999999998918
+            ],
+            "medianMs": 0.6592999999999165,
+            "totalMatches": 100
+          },
+          {
+            "name": "category-filter",
+            "samplesMs": [
+              0.4068000000000893,
+              0.25289999999995416,
+              0.18690000000003693,
+              0.5682000000000471,
+              0.19790000000000418
+            ],
+            "medianMs": 0.25289999999995416,
+            "totalMatches": 40
+          }
+        ]
+      },
+      "directory": {
+        "elapsedMs": 27.797199999999975,
+        "returnedEntries": 1,
+        "operations": [
+          {
+            "operation": "path.check",
+            "calls": 6,
+            "errors": 0,
+            "totalMs": 24.45480000000009,
+            "averageMs": 4.075800000000015,
+            "p95Ms": 4.681727,
+            "maxMs": 4.680000000000064
+          },
+          {
+            "operation": "path.revalidate",
+            "calls": 4,
+            "errors": 0,
+            "totalMs": 16.437999999999988,
+            "averageMs": 4.109499999999997,
+            "p95Ms": 4.685823,
+            "maxMs": 4.685500000000047
+          },
+          {
+            "operation": "metadata.read",
+            "calls": 1,
+            "errors": 0,
+            "totalMs": 8.005899999999997,
+            "averageMs": 8.005899999999997,
+            "p95Ms": 8.007679,
+            "maxMs": 8.005899999999997
+          },
+          {
+            "operation": "filesystem.realpath",
+            "calls": 21,
+            "errors": 0,
+            "totalMs": 3.8477000000000317,
+            "averageMs": 0.18322380952381104,
+            "p95Ms": 0.248575,
+            "maxMs": 0.2803000000000111
+          },
+          {
+            "operation": "filesystem.lstat",
+            "calls": 21,
+            "errors": 0,
+            "totalMs": 0.8090000000001965,
+            "averageMs": 0.038523809523818876,
+            "p95Ms": 0.053503,
+            "maxMs": 0.06380000000001473
+          },
+          {
+            "operation": "filesystem.directory.read",
+            "calls": 2,
+            "errors": 0,
+            "totalMs": 0.2522000000000162,
+            "averageMs": 0.1261000000000081,
+            "p95Ms": 0.179583,
+            "maxMs": 0.1795000000000755
+          },
+          {
+            "operation": "filesystem.opendir",
+            "calls": 1,
+            "errors": 0,
+            "totalMs": 0.18240000000002965,
+            "averageMs": 0.18240000000002965,
+            "p95Ms": 0.182527,
+            "maxMs": 0.18240000000002965
+          },
+          {
+            "operation": "filesystem.directory.close",
+            "calls": 1,
+            "errors": 0,
+            "totalMs": 0.06330000000002656,
+            "averageMs": 0.06330000000002656,
+            "p95Ms": 0.063327,
+            "maxMs": 0.06330000000002656
+          }
+        ]
+      }
+    }
+  ]
+}

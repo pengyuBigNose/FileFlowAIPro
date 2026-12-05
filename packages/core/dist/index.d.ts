@@ -9,4 +9,6 @@ export type { DirectoryGrant } from './security/index.js';
 export { DirectoryScanner, ScanManager, createScanProgress, createScanPolicy, DEFAULT_SCAN_POLICY } from './discovery/index.js';
 export type { ScanOutcome, ScanResult, ScanPolicy, ScanProgressListener } from './discovery/index.js';
 export { FileCatalogService, calculateFileStatistics } from './discovery/index.js';
+export { PerformanceProfiler, runWithProfiler, profileAsync } from './observability/index.js';
+export type { PerformanceOperation, OperationMetrics } from './observability/index.js';
 //# sourceMappingURL=index.d.ts.map

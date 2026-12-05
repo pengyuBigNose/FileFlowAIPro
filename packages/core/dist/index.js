@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
+exports.profileAsync = exports.runWithProfiler = exports.PerformanceProfiler = exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
 var runtime_info_js_1 = require("./runtime/runtime_info.js");
 Object.defineProperty(exports, "getRuntimeInfo", { enumerable: true, get: function () { return runtime_info_js_1.getRuntimeInfo; } });
 var errors_js_1 = require("./errors.js");
@@ -30,4 +30,8 @@ Object.defineProperty(exports, "DEFAULT_SCAN_POLICY", { enumerable: true, get: f
 var index_js_6 = require("./discovery/index.js");
 Object.defineProperty(exports, "FileCatalogService", { enumerable: true, get: function () { return index_js_6.FileCatalogService; } });
 Object.defineProperty(exports, "calculateFileStatistics", { enumerable: true, get: function () { return index_js_6.calculateFileStatistics; } });
+var index_js_7 = require("./observability/index.js");
+Object.defineProperty(exports, "PerformanceProfiler", { enumerable: true, get: function () { return index_js_7.PerformanceProfiler; } });
+Object.defineProperty(exports, "runWithProfiler", { enumerable: true, get: function () { return index_js_7.runWithProfiler; } });
+Object.defineProperty(exports, "profileAsync", { enumerable: true, get: function () { return index_js_7.profileAsync; } });
 //# sourceMappingURL=index.js.map

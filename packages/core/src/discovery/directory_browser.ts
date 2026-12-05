@@ -20,6 +20,7 @@ import { normalizeFilesystemError } from '../security/filesystem_inspector.js'
 import { isHiddenName } from './file_classifier.js'
 import { FileMetadataReader } from './file_metadata.js'
 import { buildChildPath } from './directory_entry.js'
+import { profileAsync } from '../observability/performance_profiler.js'
 
 /**
  * 尚未经过完整元数据校验的目录候选项。
@@ -115,11 +116,13 @@ export class DirectoryBrowser {
     this.assertActive(checked.grant, signal)
 
     try {
-      const directory = await opendir(checked.absolutePath, {
-        recursive: false,
-
-        bufferSize: 32
-      })
+      // 打开目录句柄。
+      const directory = await profileAsync('filesystem.opendir', () =>
+        opendir(checked.absolutePath, {
+          recursive: false,
+          bufferSize: 32
+        })
+      )
 
       try {
         // 打开目录句柄之后重新检查目录身份。
@@ -130,7 +133,8 @@ export class DirectoryBrowser {
         while (true) {
           this.assertActive(checked.grant, signal)
 
-          const entry = await directory.read()
+          // 读取目录项。
+          const entry = await profileAsync('filesystem.directory.read', () => directory.read())
 
           this.assertActive(checked.grant, signal)
 
@@ -179,7 +183,7 @@ export class DirectoryBrowser {
       } finally {
         // 无论正常完成、取消或异常，
         // 都必须释放目录句柄。
-        await directory.close()
+        await profileAsync('filesystem.directory.close', () => directory.close())
       }
     } catch (error) {
       return normalizeFilesystemError(error)
