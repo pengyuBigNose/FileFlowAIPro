@@ -236,9 +236,19 @@ describe('Performance Profiler', () => {
 
       expect(metrics.get('filesystem.lstat')?.calls ?? 0).toBeGreaterThan(0)
 
-      expect(metrics.get('filesystem.opendir')?.calls).toBe(4)
+      const pathChecks = metrics.get('path.check')?.calls ?? 0
 
-      expect(metrics.get('filesystem.directory.close')?.calls).toBe(4)
+      const rootInspections = metrics.get('workspace.root.inspect')?.calls ?? 0
+
+      expect(pathChecks).toBeGreaterThan(0)
+
+      expect(rootInspections).toBe(pathChecks * 2)
+
+      expect(metrics.get('workspace.root.chain')?.calls).toBe(rootInspections * 3)
+
+      expect(metrics.get('filesystem.opendir')?.calls).toBe(rootInspections + 4)
+
+      expect(metrics.get('filesystem.directory.close')?.calls).toBe(rootInspections + 4)
     } finally {
       try {
         await manager.waitForIdle()

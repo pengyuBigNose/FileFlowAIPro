@@ -1,10 +1,12 @@
 import { dirname, join } from 'node:path'
+import type { BigIntStats } from 'node:fs'
 import { ErrorCode } from '@fileflow/protocol'
 
 import { CoreError } from '../errors.js'
 import type { WorkspaceManager } from '../workspace/workspace_manager.js'
 import { inspectWorkspaceRoot } from '../workspace/directory_validator.js'
 import type { DirectoryGrant } from './permission_registry.js'
+import { verifyGrantedRootForDiscovery } from './root_identity_guard.js'
 import { parseRelativePath, isPathWithinRoot, resolveWorkspacePath } from './path_policy.js'
 import { getFileIdentity, sameFileIdentity, type FileIdentity } from './filesystem_identity.js'
 import { inspectEntry, lstatOrNull } from './filesystem_inspector.js'
@@ -32,16 +34,38 @@ export interface CheckedPath {
   readonly grant: DirectoryGrant
 }
 
+/**
+ * 当前次安全检查的元数据快照。
+ * 不包含可变的 BigIntStats / Date 对象，不是长期可信凭证。
+ */
+export interface VerifiedMetadata {
+  readonly kind: 'file' | 'directory'
+  readonly size: bigint
+  readonly modifiedAtMs: number
+  readonly createdAtMs: number | null
+}
+
 type AuthorizationSource = Pick<WorkspaceManager, 'getAuthorization'>
+
+export type RootValidationMode = 'strict' | 'discovery-metadata'
 
 /**
  * FileFlow 文件系统路径安全检查器。
  */
 export class PathGuard {
+  // 以本实例签发的 CheckedPath 为键；不按字符串路径缓存。
+  // CheckedPath 不再被引用时，快照可以被 GC 回收。
+  private readonly metadataByCheck = new WeakMap<CheckedPath, BigIntStats>()
+
   constructor(
     private readonly authorization: AuthorizationSource,
-    private readonly protectedRoots: readonly string[] = []
-  ) {}
+    private readonly protectedRoots: readonly string[] = [],
+    private readonly rootValidation: RootValidationMode = 'strict'
+  ) {
+    if (rootValidation !== 'strict' && rootValidation !== 'discovery-metadata') {
+      throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported root validation mode')
+    }
+  }
 
   /**
    * 捕获当前会话的授权对象。
@@ -84,6 +108,39 @@ export class PathGuard {
   }
 
   /**
+   * 执行原有完整复检，并返回此次复检产生的最终元数据。
+   * 不提供按路径缓存或直接读取旧快照的公共入口。
+   */
+  async revalidateWithMetadata(checked: CheckedPath): Promise<VerifiedMetadata> {
+    this.assertGrantCurrent(checked.grant)
+
+    if (!checked.exists || checked.intent === 'create-preview') {
+      throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Expected an existing checked entry')
+    }
+
+    if (!this.metadataByCheck.has(checked)) {
+      throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Path was not validated by this guard')
+    }
+
+    const latest = await this.revalidate(checked)
+    this.assertGrantCurrent(latest.grant)
+
+    const metadata = this.metadataByCheck.get(latest)
+    if (!metadata) {
+      throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Path was not validated by this guard')
+    }
+
+    const birthtimeMs = metadata.birthtime.getTime()
+
+    return Object.freeze({
+      kind: metadata.isDirectory() ? 'directory' : 'file',
+      size: metadata.size,
+      modifiedAtMs: metadata.mtime.getTime(),
+      createdAtMs: metadata.birthtimeMs > 0n && Number.isFinite(birthtimeMs) ? birthtimeMs : null
+    })
+  }
+
+  /**
    * 确认当前请求所属的授权仍然有效。
    */
   private assertGrantCurrent(grant: DirectoryGrant): void {
@@ -101,6 +158,10 @@ export class PathGuard {
    * 重新验证工作空间根目录。
    */
   private async verifyRoot(grant: DirectoryGrant): Promise<void> {
+    if (this.rootValidation === 'discovery-metadata') {
+      await verifyGrantedRootForDiscovery(grant, () => this.assertGrantCurrent(grant))
+      return
+    }
     const root = await inspectWorkspaceRoot(grant.rootPath)
     if (root.rootPath !== grant.rootPath || !sameFileIdentity(root.identity, grant.identity)) {
       throw new CoreError(ErrorCode.CONFLICT, 'Workspace root identity has changed')
@@ -132,6 +193,10 @@ export class PathGuard {
     }
     if (intent !== 'read-file' && intent !== 'list-directory' && intent !== 'create-preview') {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported path intent')
+    }
+    // This experimental guard is reserved for metadata discovery, not execution.
+    if (this.rootValidation === 'discovery-metadata' && intent === 'create-preview') {
+      throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Discovery guard cannot authorize creation')
     }
     const allowRoot = intent === 'list-directory'
 
@@ -209,10 +274,18 @@ export class PathGuard {
       }
     }
 
+    // 确保最终快照仍然与本次读取意图匹配。
+    if (
+      (intent === 'read-file' && !verificationMetadata.isFile()) ||
+      (intent === 'list-directory' && !verificationMetadata.isDirectory())
+    ) {
+      throw new CoreError(ErrorCode.CONFLICT, 'Target type has changed')
+    }
+
     // 7. 异步检查结束后重新确认授权。
     this.assertGrantCurrent(grant)
 
-    return Object.freeze({
+    const checked: CheckedPath = Object.freeze({
       workspaceId,
       relativePath,
       absolutePath,
@@ -221,6 +294,12 @@ export class PathGuard {
       identity: verificationIdentity,
       grant
     })
+
+    if (!creating) {
+      this.metadataByCheck.set(checked, verificationMetadata)
+    }
+
+    return checked
   }
 
   /**

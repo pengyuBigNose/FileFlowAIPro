@@ -37,13 +37,7 @@ const PROJECT_ROOT = resolve(
   '../..'
 )
 
-const RESULT_DIRECTORY = join(
-  PROJECT_ROOT,
-
-  'benchmarks',
-
-  'results'
-)
+const RESULT_DIRECTORY = join(PROJECT_ROOT, 'benchmarks', 'results')
 
 /**
  * 解析命令行配置。
@@ -63,7 +57,6 @@ function readOptions() {
 
       concurrency: {
         type: 'string',
-
         default: String(DEFAULT_SCAN_POLICY.concurrency)
       },
 
@@ -75,6 +68,10 @@ function readOptions() {
       profile: {
         type: 'string',
         default: 'on'
+      },
+      'root-validation': {
+        type: 'string',
+        default: 'strict'
       }
     },
 
@@ -83,14 +80,11 @@ function readOptions() {
 
   const options = {
     files: Number(values.files),
-
     shape: values.shape,
-
     concurrency: Number(values.concurrency),
-
     runs: Number(values.runs),
-
-    profile: values.profile
+    profile: values.profile,
+    rootValidation: values['root-validation']
   }
 
   assert.ok(
@@ -109,20 +103,18 @@ function readOptions() {
     Number.isSafeInteger(options.concurrency) &&
       options.concurrency >= 1 &&
       options.concurrency <= 16,
-
     'concurrency must be between 1 and 16'
   )
 
   assert.ok(
     Number.isSafeInteger(options.runs) && options.runs >= 1 && options.runs <= 10,
-
     'runs must be between 1 and 10'
   )
 
+  assert.ok(options.profile === 'on' || options.profile === 'off', 'profile must be on or off')
   assert.ok(
-    options.profile === 'on' || options.profile === 'off',
-
-    'profile must be on or off'
+    options.rootValidation === 'strict' || options.rootValidation === 'discovery-metadata',
+    'Invalid root validation mode'
   )
 
   return options
@@ -217,17 +209,9 @@ function executeProfiled(
 /**
  * 测试一次完整的文件发现链路。
  */
-async function runTrial(
-  dataset,
-
-  options,
-
-  trial
-) {
+async function runTrial(dataset, options, trial) {
   const database = new DatabaseManager(':memory:')
-
   let scanManager
-
   let catalogService
 
   try {
@@ -235,21 +219,13 @@ async function runTrial(
 
     const workspace = await workspaceManager.openDirectory(dataset.root)
 
-    const guard = new PathGuard(workspaceManager)
+    const guard = new PathGuard(workspaceManager, [], options.rootValidation)
 
-    scanManager = new ScanManager(
-      guard,
+    scanManager = new ScanManager(guard, {
+      concurrency: options.concurrency
+    })
 
-      {
-        concurrency: options.concurrency
-      }
-    )
-
-    catalogService = new FileCatalogService(
-      scanManager,
-
-      guard
-    )
+    catalogService = new FileCatalogService(scanManager, guard)
 
     const browser = new DirectoryBrowser(guard)
 
@@ -260,21 +236,14 @@ async function runTrial(
     // ------------------------------------
 
     const scanMeasurement = await measureResources(() =>
-      executeProfiled(
-        options.profile === 'on',
+      executeProfiled(options.profile === 'on', profiler, async () => {
+        const initial = scanManager.start({
+          workspaceId: workspace.id,
+          includeHidden: false
+        })
 
-        profiler,
-
-        async () => {
-          const initial = scanManager.start({
-            workspaceId: workspace.id,
-
-            includeHidden: false
-          })
-
-          return scanManager.waitForCompletion(initial.taskId)
-        }
-      )
+        return scanManager.waitForCompletion(initial.taskId)
+      })
     )
 
     const scan = scanMeasurement.value
@@ -677,26 +646,16 @@ async function main() {
         options.files,
         `c${options.concurrency}`,
         options.profile,
+        options.rootValidation,
         reportId
       ].join('-') + '.json'
 
-    const outputPath = join(
-      RESULT_DIRECTORY,
+    const outputPath = join(RESULT_DIRECTORY, filename)
 
-      filename
-    )
-
-    await writeFile(
-      outputPath,
-
-      JSON.stringify(report, null, 2) + '\n',
-
-      {
-        encoding: 'utf8',
-
-        flag: 'wx'
-      }
-    )
+    await writeFile(outputPath, JSON.stringify(report, null, 2) + '\n', {
+      encoding: 'utf8',
+      flag: 'wx'
+    })
 
     console.log('\n[Benchmark] Summary')
 

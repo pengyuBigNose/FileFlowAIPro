@@ -22,6 +22,9 @@ import { FileMetadataReader } from './file_metadata.js'
 import { buildChildPath } from './directory_entry.js'
 import { profileAsync } from '../observability/performance_profiler.js'
 
+// 只限制单次浏览请求内的元数据并发；不改变全局扫描策略。
+const DIRECTORY_METADATA_CONCURRENCY = 4
+
 /**
  * 尚未经过完整元数据校验的目录候选项。
  *
@@ -63,13 +66,11 @@ export class DirectoryBrowser {
 
   constructor(
     private readonly pathGuard: PathGuard,
-
     private readonly maxEntries = MAX_DIRECTORY_ENTRIES
   ) {
     if (!Number.isSafeInteger(maxEntries) || maxEntries < 1 || maxEntries > MAX_DIRECTORY_ENTRIES) {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Invalid directory entry limit')
     }
-
     this.metadataReader = new FileMetadataReader(pathGuard)
   }
 
@@ -85,13 +86,8 @@ export class DirectoryBrowser {
   /**
    * 同时确认任务未取消且授权仍然有效。
    */
-  private assertActive(
-    grant: DirectoryGrant,
-
-    signal?: AbortSignal
-  ): void {
+  private assertActive(grant: DirectoryGrant, signal?: AbortSignal): void {
     this.assertNotCancelled(signal)
-
     this.pathGuard.assertAuthorization(grant)
   }
 
@@ -102,17 +98,12 @@ export class DirectoryBrowser {
    */
   private async readCandidates(
     checked: CheckedPath,
-
     query: DirectoryQuery,
-
     signal?: AbortSignal
   ): Promise<DirectoryCandidate[]> {
     const candidates: DirectoryCandidate[] = []
-
     const seen = new Set<string>()
-
     let examined = 0
-
     this.assertActive(checked.grant, signal)
 
     try {
@@ -204,11 +195,7 @@ export class DirectoryBrowser {
    *
    * 一次调用始终绑定同一 DirectoryGrant。
    */
-  async list(
-    input: DirectoryQuery,
-
-    signal?: AbortSignal
-  ): Promise<DirectoryListing> {
+  async list(input: DirectoryQuery, signal?: AbortSignal): Promise<DirectoryListing> {
     this.assertNotCancelled(signal)
 
     // Core 公共入口也需要运行时校验，
@@ -224,9 +211,7 @@ export class DirectoryBrowser {
     // 1. 检查目录访问授权。
     const checked = await this.pathGuard.check(
       query.workspaceId,
-
       query.relativePath,
-
       'list-directory'
     )
 
@@ -235,88 +220,69 @@ export class DirectoryBrowser {
     this.assertActive(grant, signal)
 
     // 2. 枚举并排序候选项。
-    const candidates = await this.readCandidates(
-      checked,
-
-      query,
-
-      signal
-    )
+    const candidates = await this.readCandidates(checked, query, signal)
 
     // 3. 仅处理当前页的候选项。
-    const page = candidates.slice(
-      query.offset,
-
-      query.offset + query.limit
-    )
+    const page = candidates.slice(query.offset, query.offset + query.limit)
 
     const entries: FileEntry[] = []
 
     const issues = new Map<ErrorCode, number>()
 
     function recordIssue(code: ErrorCode): void {
-      issues.set(
-        code,
-
-        (issues.get(code) ?? 0) + 1
-      )
+      issues.set(code, (issues.get(code) ?? 0) + 1)
     }
 
-    // 4. 对当前页执行逐项完整安全校验。
-    for (const candidate of page) {
+    // 4. 当前页分批并发，仍对每项执行完整安全校验。
+    // allSettled 等待当前批次全部结束，避免请求失败后有游离任务。
+    for (let index = 0; index < page.length; index += DIRECTORY_METADATA_CONCURRENCY) {
       this.assertActive(grant, signal)
+      const batch = page.slice(index, index + DIRECTORY_METADATA_CONCURRENCY)
+      const results = await Promise.allSettled(
+        batch.map(async (candidate): Promise<FileEntry> => {
+          this.assertActive(grant, signal)
 
-      try {
-        // 符号链接、Junction 及特殊对象
-        // 不作为普通文件或目录返回。
-        if (candidate.kind === null) {
-          throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Unsupported directory entry type')
+          if (candidate.kind === null) {
+            throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Unsupported directory entry type')
+          }
+
+          const childPath = buildChildPath(query.relativePath, candidate.name)
+
+          const entry = await this.metadataReader.read(
+            query.workspaceId,
+            childPath,
+            candidate.kind,
+            grant
+          )
+
+          this.assertActive(grant, signal)
+
+          return entry
+        })
+      )
+      // 取消或授权撤销应中止整次请求，而不是作为普通跳过项。
+      this.assertActive(grant, signal)
+      // Promise.allSettled 保留输入顺序，因此不改变候选项排序与分页。
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          entries.push(result.value)
+          continue
         }
-
-        const childPath = buildChildPath(
-          query.relativePath,
-
-          candidate.name
-        )
-
-        const entry = await this.metadataReader.read(
-          query.workspaceId,
-
-          childPath,
-
-          candidate.kind,
-
-          grant
-        )
-
-        this.assertActive(grant, signal)
-
-        entries.push(entry)
-      } catch (error) {
-        // 授权撤销与取消不是普通跳过项。
-        // 必须终止整个浏览请求。
-        this.assertActive(grant, signal)
-
+        const error: unknown = result.reason
         if (!(error instanceof CoreError)) {
           throw error
         }
-
         switch (error.code) {
           case ErrorCode.PERMISSION_DENIED:
           case ErrorCode.INVALID_ARGUMENT:
           case ErrorCode.NOT_FOUND:
           case ErrorCode.CONFLICT:
-            // 确认失败不是由父目录身份变化引起。
+            // 保留原来的失败路径父目录身份复检。
             await this.pathGuard.revalidate(checked)
-
             this.assertActive(grant, signal)
-
             recordIssue(error.code)
-
             break
-
           default:
-            // 内部错误等未知异常不静默吞掉。
             throw error
         }
       }
@@ -333,15 +299,10 @@ export class DirectoryBrowser {
 
     const listing: DirectoryListing = {
       workspaceId: query.workspaceId,
-
       relativePath: query.relativePath,
-
       entries,
-
       offset: query.offset,
-
       nextOffset,
-
       skipped: Array.from(issues, ([code, count]) => ({
         code,
         count

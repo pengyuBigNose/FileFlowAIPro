@@ -1,5 +1,3 @@
-import type { BigIntStats } from 'node:fs'
-
 import {
   ErrorCode,
   FileEntrySchema,
@@ -8,10 +6,8 @@ import {
   type FileMetadata
 } from '@fileflow/protocol'
 import { CoreError } from '../errors.js'
-import type { PathGuard } from '../security/path_guard.js'
+import type { PathGuard, VerifiedMetadata } from '../security/path_guard.js'
 import { parseRelativePath } from '../security/path_policy.js'
-import { inspectEntry } from '../security/filesystem_inspector.js'
-import { getFileIdentity, sameFileIdentity } from '../security/filesystem_identity.js'
 import { classifyFile, getFileExtension, isHiddenName } from './file_classifier.js'
 import type { DirectoryGrant } from '../security/permission_registry.js'
 import { profileAsync } from '../observability/performance_profiler.js'
@@ -29,25 +25,18 @@ function normalizeFileSize(size: bigint): number {
 /**
  * 提取文件与目录的公共元数据。
  */
-function extractMetadata(name: string, metadata: BigIntStats): FileMetadata {
-  const modifiedAt = metadata.mtime
+function extractMetadata(name: string, metadata: VerifiedMetadata): FileMetadata {
+  const modifiedAt = new Date(metadata.modifiedAtMs)
 
   if (!Number.isFinite(modifiedAt.getTime())) {
     throw new CoreError(ErrorCode.INTERNAL_ERROR, 'Invalid file modification time')
   }
 
-  const birthtime = metadata.birthtime
-
   const createdAt =
-    metadata.birthtimeMs > 0n && Number.isFinite(birthtime.getTime())
-      ? birthtime.toISOString()
-      : null
-
+    metadata.createdAtMs === null ? null : new Date(metadata.createdAtMs).toISOString()
   return {
     createdAt,
-
     modifiedAt: modifiedAt.toISOString(),
-
     hidden: isHiddenName(name)
   }
 }
@@ -103,38 +92,21 @@ export class FileMetadataReader {
       expectedGrant
     )
 
-    // 2. 读取真实文件系统元数据。
-    const metadata = await inspectEntry(checked.absolutePath)
+    // 2. 获取经过验证的元数据。
+    const metadata = await this.pathGuard.revalidateWithMetadata(checked)
 
-    // 3. 检查元数据是否来自原来的文件对象。
-    const identity = getFileIdentity(metadata)
+    // 3. 确认授权在最后一次异步操作结束后仍然有效。
+    this.pathGuard.assertAuthorization(checked.grant)
 
-    if (!sameFileIdentity(checked.identity, identity)) {
-      throw new CoreError(ErrorCode.CONFLICT, 'File identity changed during metadata extraction')
-    }
-
-    if (
-      (kind === 'file' && !metadata.isFile()) ||
-      (kind === 'directory' && !metadata.isDirectory())
-    ) {
+    if (metadata.kind !== kind) {
       throw new CoreError(ErrorCode.CONFLICT, 'File entry type has changed')
     }
 
-    // 4. 再次检查路径与会话授权。
-    const verified = await this.pathGuard.revalidate(checked)
-
-    if (!sameFileIdentity(verified.identity, identity)) {
-      throw new CoreError(ErrorCode.CONFLICT, 'File identity changed during revalidation')
-    }
-
-    // 5. 构造业务层元数据。
+    // 4. 构造业务层元数据。
     const common = {
       workspaceId,
-
       relativePath: normalizedPath,
-
       name,
-
       ...extractMetadata(name, metadata)
     }
 
@@ -142,28 +114,20 @@ export class FileMetadataReader {
       kind === 'directory'
         ? {
             ...common,
-
             kind: 'directory',
-
             category: 'directory',
-
             extension: '',
-
             size: null
           }
         : {
             ...common,
-
             kind: 'file',
-
             category: classifyFile(name),
-
             extension: getFileExtension(name),
-
             size: normalizeFileSize(metadata.size)
           }
 
-    // 6. 校验公共数据契约。
+    // 5. 校验公共数据契约。
     const result = FileEntrySchema.safeParse(entry)
 
     if (!result.success) {

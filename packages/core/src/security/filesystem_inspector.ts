@@ -86,9 +86,7 @@ export async function inspectEntry(path: string): Promise<BigIntStats> {
     }
 
     // 再次采集元数据，检查验证期间的对象变化。
-    const after = await lstat(path, {
-      bigint: true
-    })
+    const after = await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
 
     if (
       after.isSymbolicLink() ||
@@ -121,18 +119,14 @@ export async function inspectDirectoryChain(absolutePath: string): Promise<BigIn
 
   try {
     let current = root
-    let metadata = await lstat(current, {
-      bigint: true
-    })
+    let metadata = await profileAsync('filesystem.lstat', () => lstat(current, { bigint: true }))
     if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Invalid filesystem root')
     }
     const segments = absolutePath.slice(root.length).split(sep).filter(Boolean)
     for (const segment of segments) {
       current = join(current, segment)
-      metadata = await lstat(current, {
-        bigint: true
-      })
+      metadata = await profileAsync('filesystem.lstat', () => lstat(current, { bigint: true }))
       if (metadata.isSymbolicLink()) {
         throw new CoreError(
           ErrorCode.PERMISSION_DENIED,

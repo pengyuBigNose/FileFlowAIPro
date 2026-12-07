@@ -15,6 +15,7 @@ import {
   inspectEntry,
   normalizeFilesystemError
 } from '../security/filesystem_inspector.js'
+import { profileAsync } from '../observability/performance_profiler.js'
 
 export interface ValidatedDirectory {
   readonly rootPath: string
@@ -24,7 +25,7 @@ export interface ValidatedDirectory {
 /**
  * 验证工作空间根目录的输入格式。
  */
-function validateRootPath(path: string): string {
+export function validateRootPath(path: string): string {
   if (
     typeof path !== 'string' ||
     path.trim().length === 0 ||
@@ -62,23 +63,32 @@ function validateRootPath(path: string): string {
  * 验证目录并采集文件系统身份。
  */
 export async function inspectWorkspaceRoot(path: string): Promise<ValidatedDirectory> {
+  return profileAsync('workspace.root.inspect', () => inspectWorkspaceRootInternal(path))
+}
+export async function inspectWorkspaceRootInternal(path: string): Promise<ValidatedDirectory> {
   const normalizedPath = validateRootPath(path)
   try {
     // 检查用户选择路径的所有祖先目录。
-    const originalMetadata = await inspectDirectoryChain(normalizedPath)
-    const canonicalPath = validateRootPath(await realpath(normalizedPath))
+    const originalMetadata = await profileAsync('workspace.root.chain', () =>
+      inspectDirectoryChain(normalizedPath)
+    )
+    const canonicalPath = validateRootPath(
+      await profileAsync('filesystem.realpath', () => realpath(normalizedPath))
+    )
     // 再检查规范化路径上的目录链。
-    const canonicalMetadata = await inspectDirectoryChain(canonicalPath)
+    const canonicalMetadata = await profileAsync('workspace.root.chain', () =>
+      inspectDirectoryChain(canonicalPath)
+    )
     const identity = getFileIdentity(canonicalMetadata)
     if (!sameFileIdentity(getFileIdentity(originalMetadata), identity)) {
       throw new CoreError(ErrorCode.CONFLICT, 'Directory identity changed during validation')
     }
 
     // 验证目录是否能够实际打开。
-    const directory = await opendir(canonicalPath)
-    await directory.close()
+    const directory = await profileAsync('filesystem.opendir', () => opendir(canonicalPath))
+    await profileAsync('filesystem.directory.close', () => directory.close())
     // 目录打开之后再次检查祖先及最终对象。
-    await inspectDirectoryChain(canonicalPath)
+    await profileAsync('workspace.root.chain', () => inspectDirectoryChain(canonicalPath))
     const verified = await inspectEntry(canonicalPath)
     if (!verified.isDirectory() || !sameFileIdentity(identity, getFileIdentity(verified))) {
       throw new CoreError(ErrorCode.CONFLICT, 'Workspace root changed during validation')

@@ -11,6 +11,8 @@ export type PerformanceOperation =
   | 'path.check'
   | 'path.revalidate'
   | 'metadata.read'
+  | 'workspace.root.inspect'
+  | 'workspace.root.chain'
   | 'filesystem.lstat'
   | 'filesystem.stat'
   | 'filesystem.realpath'
@@ -18,6 +20,7 @@ export type PerformanceOperation =
   | 'filesystem.opendir'
   | 'filesystem.directory.read'
   | 'filesystem.directory.close'
+  | 'workspace.root.access'
 
 interface OperationCounter {
   calls: number
@@ -91,7 +94,6 @@ export class PerformanceProfiler {
       return await execute()
     } catch (error) {
       failed = true
-
       throw error
     } finally {
       this.record(operation, performance.now() - started, failed)
@@ -102,19 +104,15 @@ export class PerformanceProfiler {
    * 返回独立的性能统计快照。
    */
   getMetrics(): OperationMetrics[] {
-    return Array.from(
-      this.counters,
-
-      ([operation, counter]) => ({
-        operation,
-        calls: counter.calls,
-        errors: counter.errors,
-        totalMs: counter.totalMs,
-        averageMs: counter.totalMs / counter.calls,
-        p95Ms: counter.histogram.percentile(95) / 1_000_000,
-        maxMs: counter.maxMs
-      })
-    ).sort((first, second) => second.totalMs - first.totalMs)
+    return Array.from(this.counters, ([operation, counter]) => ({
+      operation,
+      calls: counter.calls,
+      errors: counter.errors,
+      totalMs: counter.totalMs,
+      averageMs: counter.totalMs / counter.calls,
+      p95Ms: counter.histogram.percentile(95) / 1_000_000,
+      maxMs: counter.maxMs
+    })).sort((first, second) => second.totalMs - first.totalMs)
   }
 }
 
