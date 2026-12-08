@@ -1,4 +1,18 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __exportStar = (this && this.__exportStar) || function(m, exports) {
+    for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.profileAsync = exports.runWithProfiler = exports.PerformanceProfiler = exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
 var runtime_info_js_1 = require("./runtime/runtime_info.js");
@@ -34,4 +48,5 @@ var index_js_7 = require("./observability/index.js");
 Object.defineProperty(exports, "PerformanceProfiler", { enumerable: true, get: function () { return index_js_7.PerformanceProfiler; } });
 Object.defineProperty(exports, "runWithProfiler", { enumerable: true, get: function () { return index_js_7.runWithProfiler; } });
 Object.defineProperty(exports, "profileAsync", { enumerable: true, get: function () { return index_js_7.profileAsync; } });
+__exportStar(require("./concurrency/index.js"), exports);
 //# sourceMappingURL=index.js.map

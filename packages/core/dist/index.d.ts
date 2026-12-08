@@ -11,4 +11,5 @@ export type { ScanOutcome, ScanResult, ScanPolicy, ScanProgressListener } from '
 export { FileCatalogService, calculateFileStatistics } from './discovery/index.js';
 export { PerformanceProfiler, runWithProfiler, profileAsync } from './observability/index.js';
 export type { PerformanceOperation, OperationMetrics } from './observability/index.js';
+export * from './concurrency/index.js';
 //# sourceMappingURL=index.d.ts.map

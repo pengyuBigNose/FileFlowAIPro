@@ -20,6 +20,7 @@ import { isHiddenName } from './file_classifier.js'
 import { buildChildPath } from './directory_entry.js'
 import { createScanPolicy, type ScanPolicy } from './scan_policy.js'
 import { profileAsync } from '../observability/performance_profiler.js'
+import { runDirectoryTasks } from './scan_coordinator.js'
 
 /**
  * 待遍历的目录。
@@ -35,6 +36,7 @@ interface PendingDirectory {
  * 等待批量读取的目录项。
  */
 interface ScanCandidate {
+  name: string
   relativePath: string
   kind: FileKind
 }
@@ -105,7 +107,7 @@ export class DirectoryScanner {
   async scan(
     input: ScanOptions,
     grant: DirectoryGrant,
-    signal?: AbortSignal,
+    externalSignal?: AbortSignal,
     onProgress?: ScanProgressListener
   ): Promise<ScanOutcome> {
     const parsed = ScanOptionsSchema.safeParse(input)
@@ -115,6 +117,11 @@ export class DirectoryScanner {
     }
 
     const options = parsed.data
+    // The coordinator can stop sibling tasks without changing the caller's signal.
+    const internalStop = new AbortController()
+    const signal = externalSignal
+      ? AbortSignal.any([externalSignal, internalStop.signal])
+      : internalStop.signal
     const started = performance.now()
     const progress = createScanProgress()
     const entries: FileEntry[] = []
@@ -198,44 +205,43 @@ export class DirectoryScanner {
 
       assertActive()
 
-      await this.pathGuard.revalidate(checked)
+      let results: PromiseSettledResult<FileEntry>[]
+      if (this.pathGuard.usesDirectoryContext()) {
+        results = await this.metadataReader.readDirectoryBatch(checked, batch, signal)
+        assertActive()
+      } else {
+        await this.pathGuard.revalidate(checked)
 
-      assertActive()
+        assertActive()
 
-      const results = await Promise.allSettled(
-        batch.map(async (candidate): Promise<FileEntry> => {
-          assertActive()
+        results = await Promise.allSettled(
+          batch.map(async (candidate): Promise<FileEntry> => {
+            assertActive()
+            const entry = await this.metadataReader.read(
+              options.workspaceId,
+              candidate.relativePath,
+              candidate.kind,
+              grant
+            )
+            assertActive()
+            return entry
+          })
+        )
 
-          const entry = await this.metadataReader.read(
-            options.workspaceId,
+        // 等待当前批次所有异步任务结束，
+        // 再检查是否发生取消或授权变化。
+        assertActive()
 
-            candidate.relativePath,
+        // 防止父目录发生变化后仍然提交这一批结果。
+        await this.pathGuard.revalidate(checked)
 
-            candidate.kind,
-
-            grant
-          )
-
-          assertActive()
-
-          return entry
-        })
-      )
-
-      // 等待当前批次所有异步任务结束，
-      // 再检查是否发生取消或授权变化。
-      assertActive()
-
-      // 防止父目录发生变化后仍然提交这一批结果。
-      await this.pathGuard.revalidate(checked)
-
-      assertActive()
+        assertActive()
+      }
 
       for (const result of results) {
         if (result.status === 'rejected') {
           if (isRecoverableError(result.reason)) {
             recordIssue(result.reason.code)
-
             continue
           }
 
@@ -248,7 +254,6 @@ export class DirectoryScanner {
 
         if (entry.kind === 'file') {
           progress.files++
-
           continue
         }
 
@@ -260,13 +265,11 @@ export class DirectoryScanner {
           // 保留该目录的元数据，
           // 但不继续枚举它的子项。
           progress.depthLimitedDirectories++
-
           continue
         }
 
         pending.push({
           relativePath: entry.relativePath,
-
           depth: childDepth
         })
       }
@@ -288,11 +291,11 @@ export class DirectoryScanner {
     publish(true)
 
     // ---------------------------------------
-    // 非递归深度优先遍历
+    // 单个目录任务：不等待任何子目录任务。
     // ---------------------------------------
-    while (pending.length > 0) {
+    const scanDirectory = async (directory: PendingDirectory): Promise<void> => {
       assertActive()
-      const directory = pending.pop()!
+      if (progress.entryLimitReached) return
       let checked: CheckedPath
       let handle: Dir
 
@@ -317,11 +320,16 @@ export class DirectoryScanner {
         if (visitedDirectories.has(identityKey)) {
           throw new CoreError(ErrorCode.CONFLICT, 'Directory identity has already been visited')
         }
-        handle = await profileAsync('filesystem.opendir', () =>
-          opendir(checked.absolutePath, { recursive: false, bufferSize: 32 })
-        )
-
+        // Reserve before the first await; two workers cannot claim the same identity.
         visitedDirectories.add(identityKey)
+        try {
+          handle = await profileAsync('filesystem.opendir', () =>
+            opendir(checked.absolutePath, { recursive: false, bufferSize: 32 })
+          )
+        } catch (error) {
+          visitedDirectories.delete(identityKey)
+          throw error
+        }
       } catch (error) {
         assertActive()
 
@@ -346,7 +354,7 @@ export class DirectoryScanner {
         recordIssue(normalized.code)
         publish()
 
-        continue
+        return
       }
 
       // ---------------------------------------
@@ -354,24 +362,17 @@ export class DirectoryScanner {
       // ---------------------------------------
       try {
         assertActive()
-
         // 打开句柄后再次验证目录。
         await this.pathGuard.revalidate(checked)
-
         assertActive()
-
         progress.currentDirectory = directory.relativePath
-
         publish()
-
         const seenNames = new Set<string>()
-
         let batch: ScanCandidate[] = []
-
         let fullyEnumerated = false
-
         while (true) {
           assertActive()
+          if (progress.entryLimitReached) break
           const dirent = await profileAsync('filesystem.directory.read', () => handle.read())
           assertActive()
           if (dirent === null) {
@@ -385,6 +386,7 @@ export class DirectoryScanner {
             break
           }
 
+          // Check and increment in the same synchronous turn, across all workers.
           progress.examinedEntries++
           const name = dirent.name
 
@@ -433,8 +435,8 @@ export class DirectoryScanner {
           }
 
           batch.push({
+            name,
             relativePath: childPath,
-
             kind
           })
 
@@ -464,10 +466,22 @@ export class DirectoryScanner {
       assertActive()
 
       publish()
+    }
 
-      if (progress.entryLimitReached) {
-        break
+    if (this.policy.directoryConcurrency === 1) {
+      // Preserve the original DFS order and call counts by default.
+      while (pending.length > 0 && !progress.entryLimitReached) {
+        await scanDirectory(pending.pop()!)
       }
+    } else {
+      await runDirectoryTasks({
+        concurrency: this.policy.directoryConcurrency,
+        takeNext: () => pending.pop(),
+        shouldStop: () => progress.entryLimitReached,
+        assertActive,
+        onFailure: (error) => internalStop.abort(error),
+        worker: scanDirectory
+      })
     }
 
     // 最终确认根目录及初始会话授权。
@@ -484,9 +498,7 @@ export class DirectoryScanner {
       ...finalProgress,
       issues: finalProgress.issues.map((issue) => ({ ...issue }))
     })
-
     assertActive()
-
     return {
       entries,
       progress: finalProgress,

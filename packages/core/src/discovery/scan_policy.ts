@@ -6,6 +6,7 @@ export interface ScanPolicy {
   readonly maxEntries: number
   readonly maxDepth: number
   readonly concurrency: number
+  readonly directoryConcurrency: number
   readonly progressIntervalMs: number
 }
 
@@ -13,6 +14,7 @@ export const DEFAULT_SCAN_POLICY: Readonly<ScanPolicy> = Object.freeze({
   maxEntries: 50_000,
   maxDepth: 32,
   concurrency: 4,
+  directoryConcurrency: 1,
   progressIntervalMs: 150
 })
 
@@ -33,6 +35,10 @@ export function createScanPolicy(overrides: Partial<ScanPolicy> = {}): ScanPolic
   assertIntegerRange('maxEntries', policy.maxEntries, 1, 50_000)
   assertIntegerRange('maxDepth', policy.maxDepth, 1, 128)
   assertIntegerRange('concurrency', policy.concurrency, 1, 16)
+  assertIntegerRange('directoryConcurrency', policy.directoryConcurrency, 1, 16)
+  if (policy.concurrency * policy.directoryConcurrency > 16) {
+    throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Combined scan concurrency exceeds 16')
+  }
   assertIntegerRange('progressIntervalMs', policy.progressIntervalMs, 0, 10_000)
 
   return Object.freeze(policy)

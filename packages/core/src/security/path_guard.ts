@@ -10,6 +10,8 @@ import { verifyGrantedRootForDiscovery } from './root_identity_guard.js'
 import { parseRelativePath, isPathWithinRoot, resolveWorkspacePath } from './path_policy.js'
 import { getFileIdentity, sameFileIdentity, type FileIdentity } from './filesystem_identity.js'
 import { inspectEntry, lstatOrNull } from './filesystem_inspector.js'
+import { runDirectoryContextBatch } from './directory_context.js'
+import { inspectContextChild } from './child_entry_guard.js'
 import { profileAsync } from '../observability/performance_profiler.js'
 
 export type PathIntent = 'read-file' | 'list-directory' | 'create-preview'
@@ -47,7 +49,7 @@ export interface VerifiedMetadata {
 
 type AuthorizationSource = Pick<WorkspaceManager, 'getAuthorization'>
 
-export type RootValidationMode = 'strict' | 'discovery-metadata'
+export type RootValidationMode = 'strict' | 'discovery-metadata' | 'directory-context'
 
 /**
  * FileFlow 文件系统路径安全检查器。
@@ -62,7 +64,11 @@ export class PathGuard {
     private readonly protectedRoots: readonly string[] = [],
     private readonly rootValidation: RootValidationMode = 'strict'
   ) {
-    if (rootValidation !== 'strict' && rootValidation !== 'discovery-metadata') {
+    if (
+      rootValidation !== 'strict' &&
+      rootValidation !== 'discovery-metadata' &&
+      rootValidation !== 'directory-context'
+    ) {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported root validation mode')
     }
   }
@@ -140,6 +146,64 @@ export class PathGuard {
     })
   }
 
+  /** Explicitly opt in to metadata-only batch discovery. */
+  usesDirectoryContext(): boolean {
+    return this.rootValidation === 'directory-context'
+  }
+
+  async readDirectoryBatchMetadata(
+    parent: CheckedPath,
+    candidates: readonly { name: string; kind: 'file' | 'directory' | null }[],
+    signal?: AbortSignal
+  ): Promise<PromiseSettledResult<VerifiedMetadata>[]> {
+    if (!this.usesDirectoryContext()) {
+      throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Directory context mode is not enabled')
+    }
+    const assertActive = (): void => {
+      if (signal?.aborted) {
+        throw new CoreError(ErrorCode.CANCELLED, 'Directory context was cancelled')
+      }
+      this.assertGrantCurrent(parent.grant)
+    }
+    assertActive()
+    if (!this.metadataByCheck.has(parent) || !parent.exists || parent.intent !== 'list-directory') {
+      throw new CoreError(
+        ErrorCode.PERMISSION_DENIED,
+        'Expected a checked directory from this guard'
+      )
+    }
+    if (candidates.length < 1 || candidates.length > 16) {
+      throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Invalid directory context batch size')
+    }
+    const batch = candidates.map(({ name, kind }) => ({ name, kind }))
+    const segments = parseRelativePath(parent.relativePath, true)
+    return runDirectoryContextBatch(
+      batch,
+      assertActive,
+      () => this.revalidate(parent),
+      async (candidate) => {
+        if (candidate.kind !== 'file' && candidate.kind !== 'directory') {
+          throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Unsupported directory entry type')
+        }
+        const childSegments = parseRelativePath(candidate.name)
+        if (childSegments.length !== 1) {
+          throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Expected a direct child name')
+        }
+        const relativePath = [...segments, candidate.name].join('/')
+        const absolutePath = resolveWorkspacePath(parent.grant.rootPath, relativePath)
+        if (dirname(absolutePath) !== parent.absolutePath) {
+          throw new CoreError(
+            ErrorCode.PERMISSION_DENIED,
+            'Child path escapes the directory context'
+          )
+        }
+        this.assertNotProtected(absolutePath)
+        assertActive()
+        return inspectContextChild(parent, absolutePath, candidate.kind, assertActive)
+      }
+    )
+  }
+
   /**
    * 确认当前请求所属的授权仍然有效。
    */
@@ -158,7 +222,7 @@ export class PathGuard {
    * 重新验证工作空间根目录。
    */
   private async verifyRoot(grant: DirectoryGrant): Promise<void> {
-    if (this.rootValidation === 'discovery-metadata') {
+    if (this.rootValidation !== 'strict') {
       await verifyGrantedRootForDiscovery(grant, () => this.assertGrantCurrent(grant))
       return
     }
@@ -195,7 +259,7 @@ export class PathGuard {
       throw new CoreError(ErrorCode.INVALID_ARGUMENT, 'Unsupported path intent')
     }
     // This experimental guard is reserved for metadata discovery, not execution.
-    if (this.rootValidation === 'discovery-metadata' && intent === 'create-preview') {
+    if (this.rootValidation !== 'strict' && intent === 'create-preview') {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Discovery guard cannot authorize creation')
     }
     const allowRoot = intent === 'list-directory'

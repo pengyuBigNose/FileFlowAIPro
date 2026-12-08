@@ -1,0 +1,529 @@
+{
+  "schemaVersion": 1,
+  "reportId": "c6521e82-277c-4d5e-9002-17d7cdc49d09",
+  "generatedAt": "2026-12-08T10:05:45.450Z",
+  "benchmark": "fileflow-discovery-baseline",
+  "git": {
+    "revision": "0dfcd3667c0d22e062be945a45e340b273edf8ec",
+    "dirty": true
+  },
+  "environment": {
+    "nodeVersion": "v24.15.0",
+    "uvVersion": "1.51.0",
+    "platform": "win32",
+    "architecture": "x64",
+    "osRelease": "10.0.26300",
+    "cpuModel": "AMD Ryzen 7 6800H with Radeon Graphics         ",
+    "logicalCPUs": 16,
+    "systemMemoryBytes": 16371302400,
+    "uvThreadpoolSize": null
+  },
+  "options": {
+    "files": 1000,
+    "shape": "deep",
+    "concurrency": 4,
+    "directoryConcurrency": 4,
+    "runs": 3,
+    "profile": "off",
+    "rootValidation": "directory-context"
+  },
+  "scanPolicy": {
+    "maxEntries": 50000,
+    "maxDepth": 32,
+    "concurrency": 4,
+    "directoryConcurrency": 4,
+    "progressIntervalMs": 150
+  },
+  "dataset": {
+    "shape": "deep",
+    "files": 1000,
+    "directories": 1000,
+    "entries": 2000,
+    "depth": 10,
+    "totalBytes": "128000"
+  },
+  "summary": {
+    "medianScanMs": 7605.8367,
+    "medianFilesPerSecond": 131.47797401435136,
+    "medianEntriesPerSecond": 262.9559480287027,
+    "medianCatalogBuildMs": 9.730000000003201,
+    "medianDirectoryMs": 190.3966999999975,
+    "maximumSampledRSSBytes": 184430592
+  },
+  "trials": [
+    {
+      "trial": 1,
+      "scan": {
+        "status": "completed",
+        "coverage": "complete",
+        "progress": {
+          "examinedEntries": 2000,
+          "files": 1000,
+          "directories": 1000,
+          "scannedDirectories": 1001,
+          "hiddenSkipped": 0,
+          "depthLimitedDirectories": 0,
+          "entryLimitReached": false,
+          "currentDirectory": null,
+          "elapsedMs": 7745,
+          "issues": []
+        },
+        "elapsedMs": 7746.8079,
+        "filesPerSecond": 129.08542626957356,
+        "entriesPerSecond": 258.1708525391471
+      },
+      "resources": {
+        "elapsedMs": 7746.8079,
+        "cpu": {
+          "userMs": 7204,
+          "systemMs": 15203,
+          "totalMs": 22407,
+          "utilizationPercent": 289.2417146422335
+        },
+        "memory": {
+          "samples": 78,
+          "rssBeforeBytes": 68902912,
+          "rssAfterBytes": 122183680,
+          "sampledPeakRSSBytes": 122777600,
+          "heapBeforeBytes": 12584920,
+          "heapAfterBytes": 26982208,
+          "sampledPeakHeapBytes": 41124704
+        },
+        "eventLoop": {
+          "resolutionMs": 20,
+          "samples": 385,
+          "meanMs": 20.105583044155843,
+          "p95Ms": 20.086783,
+          "maxMs": 61.505535
+        }
+      },
+      "operations": [],
+      "catalog": {
+        "buildMs": 11.351000000000568,
+        "statistics": {
+          "totalEntries": 2000,
+          "totalFiles": 1000,
+          "totalDirectories": 1000,
+          "totalBytes": "128000",
+          "hiddenEntries": 0,
+          "categories": [
+            {
+              "category": "document",
+              "count": 400,
+              "totalBytes": "51200"
+            },
+            {
+              "category": "image",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "audio",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "video",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "archive",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "spreadsheet",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "presentation",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "code",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "data",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "executable",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "other",
+              "count": 0,
+              "totalBytes": "0"
+            }
+          ]
+        },
+        "queries": [
+          {
+            "name": "all-files",
+            "samplesMs": [
+              4.798300000000381,
+              2.906600000000253,
+              2.2572999999993044,
+              2.2484000000004016,
+              2.29700000000048
+            ],
+            "medianMs": 2.29700000000048,
+            "totalMatches": 1000
+          },
+          {
+            "name": "filename-search",
+            "samplesMs": [
+              1.930000000000291,
+              1.5807999999997264,
+              1.3346999999994296,
+              1.193699999999808,
+              1.2484000000004016
+            ],
+            "medianMs": 1.3346999999994296,
+            "totalMatches": 100
+          },
+          {
+            "name": "category-filter",
+            "samplesMs": [
+              1.475799999998344,
+              1.1936000000005151,
+              1.178299999999581,
+              1.049699999999575,
+              1.0411000000003696
+            ],
+            "medianMs": 1.178299999999581,
+            "totalMatches": 400
+          }
+        ]
+      },
+      "directory": {
+        "elapsedMs": 179.05029999999897,
+        "returnedEntries": 100,
+        "operations": []
+      }
+    },
+    {
+      "trial": 2,
+      "scan": {
+        "status": "completed",
+        "coverage": "complete",
+        "progress": {
+          "examinedEntries": 2000,
+          "files": 1000,
+          "directories": 1000,
+          "scannedDirectories": 1001,
+          "hiddenSkipped": 0,
+          "depthLimitedDirectories": 0,
+          "entryLimitReached": false,
+          "currentDirectory": null,
+          "elapsedMs": 7605,
+          "issues": []
+        },
+        "elapsedMs": 7605.8367,
+        "filesPerSecond": 131.47797401435136,
+        "entriesPerSecond": 262.9559480287027
+      },
+      "resources": {
+        "elapsedMs": 7605.8367,
+        "cpu": {
+          "userMs": 7766,
+          "systemMs": 14625,
+          "totalMs": 22391,
+          "utilizationPercent": 294.3923316155342
+        },
+        "memory": {
+          "samples": 77,
+          "rssBeforeBytes": 126537728,
+          "rssAfterBytes": 128598016,
+          "sampledPeakRSSBytes": 128598016,
+          "heapBeforeBytes": 30957728,
+          "heapAfterBytes": 32062264,
+          "sampledPeakHeapBytes": 43652744
+        },
+        "eventLoop": {
+          "resolutionMs": 20,
+          "samples": 379,
+          "meanMs": 20.0003032823219,
+          "p95Ms": 20.070399,
+          "maxMs": 20.332543
+        }
+      },
+      "operations": [],
+      "catalog": {
+        "buildMs": 9.730000000003201,
+        "statistics": {
+          "totalEntries": 2000,
+          "totalFiles": 1000,
+          "totalDirectories": 1000,
+          "totalBytes": "128000",
+          "hiddenEntries": 0,
+          "categories": [
+            {
+              "category": "document",
+              "count": 400,
+              "totalBytes": "51200"
+            },
+            {
+              "category": "image",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "audio",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "video",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "archive",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "spreadsheet",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "presentation",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "code",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "data",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "executable",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "other",
+              "count": 0,
+              "totalBytes": "0"
+            }
+          ]
+        },
+        "queries": [
+          {
+            "name": "all-files",
+            "samplesMs": [
+              2.5109000000011292,
+              2.8004000000000815,
+              2.350800000000163,
+              2.453299999997398,
+              2.301499999997759
+            ],
+            "medianMs": 2.453299999997398,
+            "totalMatches": 1000
+          },
+          {
+            "name": "filename-search",
+            "samplesMs": [
+              1.5102000000006228,
+              1.3460000000013679,
+              1.4605000000010477,
+              4.671099999999569,
+              3.8346999999994296
+            ],
+            "medianMs": 1.5102000000006228,
+            "totalMatches": 100
+          },
+          {
+            "name": "category-filter",
+            "samplesMs": [
+              2.6991999999991094,
+              3.194499999997788,
+              2.872400000000198,
+              2.0260999999991327,
+              2.3065000000024156
+            ],
+            "medianMs": 2.6991999999991094,
+            "totalMatches": 400
+          }
+        ]
+      },
+      "directory": {
+        "elapsedMs": 230.51040000000285,
+        "returnedEntries": 100,
+        "operations": []
+      }
+    },
+    {
+      "trial": 3,
+      "scan": {
+        "status": "completed",
+        "coverage": "complete",
+        "progress": {
+          "examinedEntries": 2000,
+          "files": 1000,
+          "directories": 1000,
+          "scannedDirectories": 1001,
+          "hiddenSkipped": 0,
+          "depthLimitedDirectories": 0,
+          "entryLimitReached": false,
+          "currentDirectory": null,
+          "elapsedMs": 7107,
+          "issues": []
+        },
+        "elapsedMs": 7107.519799999998,
+        "filesPerSecond": 140.69605546508646,
+        "entriesPerSecond": 281.3921109301729
+      },
+      "resources": {
+        "elapsedMs": 7107.519799999998,
+        "cpu": {
+          "userMs": 7438,
+          "systemMs": 14234,
+          "totalMs": 21672,
+          "utilizationPercent": 304.91649140393537
+        },
+        "memory": {
+          "samples": 72,
+          "rssBeforeBytes": 131166208,
+          "rssAfterBytes": 184422400,
+          "sampledPeakRSSBytes": 184430592,
+          "heapBeforeBytes": 32537048,
+          "heapAfterBytes": 22781424,
+          "sampledPeakHeapBytes": 68420056
+        },
+        "eventLoop": {
+          "resolutionMs": 20,
+          "samples": 355,
+          "meanMs": 19.999302670422534,
+          "p95Ms": 20.070399,
+          "maxMs": 20.627455
+        }
+      },
+      "operations": [],
+      "catalog": {
+        "buildMs": 7.258200000000215,
+        "statistics": {
+          "totalEntries": 2000,
+          "totalFiles": 1000,
+          "totalDirectories": 1000,
+          "totalBytes": "128000",
+          "hiddenEntries": 0,
+          "categories": [
+            {
+              "category": "document",
+              "count": 400,
+              "totalBytes": "51200"
+            },
+            {
+              "category": "image",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "audio",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "video",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "archive",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "spreadsheet",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "presentation",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "code",
+              "count": 200,
+              "totalBytes": "25600"
+            },
+            {
+              "category": "data",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "executable",
+              "count": 0,
+              "totalBytes": "0"
+            },
+            {
+              "category": "other",
+              "count": 0,
+              "totalBytes": "0"
+            }
+          ]
+        },
+        "queries": [
+          {
+            "name": "all-files",
+            "samplesMs": [
+              2.420799999999872,
+              2.0024999999986903,
+              1.9171999999998661,
+              1.6982000000025437,
+              1.6895000000004075
+            ],
+            "medianMs": 1.9171999999998661,
+            "totalMatches": 1000
+          },
+          {
+            "name": "filename-search",
+            "samplesMs": [
+              1.1674999999995634,
+              1.0856999999996333,
+              1.114399999998568,
+              0.9537000000018452,
+              0.9426999999996042
+            ],
+            "medianMs": 1.0856999999996333,
+            "totalMatches": 100
+          },
+          {
+            "name": "category-filter",
+            "samplesMs": [
+              0.8598000000019965,
+              0.8624000000017986,
+              0.9654999999984284,
+              0.8049000000028173,
+              0.7857000000003609
+            ],
+            "medianMs": 0.8598000000019965,
+            "totalMatches": 400
+          }
+        ]
+      },
+      "directory": {
+        "elapsedMs": 190.3966999999975,
+        "returnedEntries": 100,
+        "operations": []
+      }
+    }
+  ]
+}

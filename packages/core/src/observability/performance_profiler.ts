@@ -21,6 +21,8 @@ export type PerformanceOperation =
   | 'filesystem.directory.read'
   | 'filesystem.directory.close'
   | 'workspace.root.access'
+  | 'directory.context.batch'
+  | 'directory.context.child'
 
 interface OperationCounter {
   calls: number

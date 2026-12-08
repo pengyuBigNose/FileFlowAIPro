@@ -40,3 +40,5 @@ export { FileCatalogService, calculateFileStatistics } from './discovery/index.j
 export { PerformanceProfiler, runWithProfiler, profileAsync } from './observability/index.js'
 
 export type { PerformanceOperation, OperationMetrics } from './observability/index.js'
+
+export * from './concurrency/index.js'

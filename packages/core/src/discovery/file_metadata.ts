@@ -6,7 +6,7 @@ import {
   type FileMetadata
 } from '@fileflow/protocol'
 import { CoreError } from '../errors.js'
-import type { PathGuard, VerifiedMetadata } from '../security/path_guard.js'
+import type { CheckedPath, PathGuard, VerifiedMetadata } from '../security/path_guard.js'
 import { parseRelativePath } from '../security/path_policy.js'
 import { classifyFile, getFileExtension, isHiddenName } from './file_classifier.js'
 import type { DirectoryGrant } from '../security/permission_registry.js'
@@ -92,7 +92,8 @@ export class FileMetadataReader {
       expectedGrant
     )
 
-    // 2. 获取经过验证的元数据。
+    // 2. 保留完整路径复检及身份比较，复用复检最后一次
+    // inspectEntry 的结果。不返回第一次 check 时的旧快照。
     const metadata = await this.pathGuard.revalidateWithMetadata(checked)
 
     // 3. 确认授权在最后一次异步操作结束后仍然有效。
@@ -102,6 +103,46 @@ export class FileMetadataReader {
       throw new CoreError(ErrorCode.CONFLICT, 'File entry type has changed')
     }
 
+    return this.buildEntry(workspaceId, normalizedPath, name, kind, metadata)
+  }
+
+  /** Metadata-only batch. A parent validation failure rejects the entire batch. */
+  async readDirectoryBatch(
+    parent: CheckedPath,
+    candidates: readonly { name: string; kind: FileKind | null }[],
+    signal?: AbortSignal
+  ): Promise<PromiseSettledResult<FileEntry>[]> {
+    const batch = candidates.map(({ name, kind }) => ({ name, kind }))
+    const results = await this.pathGuard.readDirectoryBatchMetadata(parent, batch, signal)
+    const prefix = parseRelativePath(parent.relativePath, true)
+    const entries = results.map((result, index): PromiseSettledResult<FileEntry> => {
+      if (result.status === 'rejected') return result
+      const candidate = batch[index]!
+      try {
+        const value = this.buildEntry(
+          parent.workspaceId,
+          [...prefix, candidate.name].join('/'),
+          candidate.name,
+          result.value.kind,
+          result.value
+        )
+        return { status: 'fulfilled', value }
+      } catch (reason) {
+        return { status: 'rejected', reason }
+      }
+    })
+    this.pathGuard.assertAuthorization(parent.grant)
+    if (signal?.aborted) throw new CoreError(ErrorCode.CANCELLED, 'Directory context was cancelled')
+    return entries
+  }
+
+  private buildEntry(
+    workspaceId: string,
+    normalizedPath: string,
+    name: string,
+    kind: FileKind,
+    metadata: VerifiedMetadata
+  ): FileEntry {
     // 4. 构造业务层元数据。
     const common = {
       workspaceId,

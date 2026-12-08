@@ -238,28 +238,26 @@ export class DirectoryBrowser {
     for (let index = 0; index < page.length; index += DIRECTORY_METADATA_CONCURRENCY) {
       this.assertActive(grant, signal)
       const batch = page.slice(index, index + DIRECTORY_METADATA_CONCURRENCY)
-      const results = await Promise.allSettled(
-        batch.map(async (candidate): Promise<FileEntry> => {
-          this.assertActive(grant, signal)
-
-          if (candidate.kind === null) {
-            throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Unsupported directory entry type')
-          }
-
-          const childPath = buildChildPath(query.relativePath, candidate.name)
-
-          const entry = await this.metadataReader.read(
-            query.workspaceId,
-            childPath,
-            candidate.kind,
-            grant
+      const results = this.pathGuard.usesDirectoryContext()
+        ? await this.metadataReader.readDirectoryBatch(checked, batch, signal)
+        : await Promise.allSettled(
+            batch.map(async (candidate): Promise<FileEntry> => {
+              this.assertActive(grant, signal)
+              if (candidate.kind === null) {
+                throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Unsupported directory entry type')
+              }
+              const childPath = buildChildPath(query.relativePath, candidate.name)
+              const entry = await this.metadataReader.read(
+                query.workspaceId,
+                childPath,
+                candidate.kind,
+                grant
+              )
+              this.assertActive(grant, signal)
+              return entry
+            })
           )
 
-          this.assertActive(grant, signal)
-
-          return entry
-        })
-      )
       // 取消或授权撤销应中止整次请求，而不是作为普通跳过项。
       this.assertActive(grant, signal)
       // Promise.allSettled 保留输入顺序，因此不改变候选项排序与分页。

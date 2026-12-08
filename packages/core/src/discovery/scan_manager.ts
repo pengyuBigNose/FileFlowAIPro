@@ -59,14 +59,9 @@ export class ScanManager {
 
   constructor(
     private readonly pathGuard: PathGuard,
-
     policy: Partial<ScanPolicy> = {}
   ) {
-    this.scanner = new DirectoryScanner(
-      pathGuard,
-
-      policy
-    )
+    this.scanner = new DirectoryScanner(pathGuard, policy)
   }
 
   /**

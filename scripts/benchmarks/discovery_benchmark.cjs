@@ -60,6 +60,11 @@ function readOptions() {
         default: String(DEFAULT_SCAN_POLICY.concurrency)
       },
 
+      'directory-concurrency': {
+        type: 'string',
+        default: '1'
+      },
+
       runs: {
         type: 'string',
         default: '3'
@@ -69,6 +74,7 @@ function readOptions() {
         type: 'string',
         default: 'on'
       },
+
       'root-validation': {
         type: 'string',
         default: 'strict'
@@ -80,10 +86,17 @@ function readOptions() {
 
   const options = {
     files: Number(values.files),
+
     shape: values.shape,
+
     concurrency: Number(values.concurrency),
+
+    directoryConcurrency: Number(values['directory-concurrency']),
+
     runs: Number(values.runs),
+
     profile: values.profile,
+
     rootValidation: values['root-validation']
   }
 
@@ -103,17 +116,39 @@ function readOptions() {
     Number.isSafeInteger(options.concurrency) &&
       options.concurrency >= 1 &&
       options.concurrency <= 16,
+
     'concurrency must be between 1 and 16'
   )
 
   assert.ok(
+    Number.isSafeInteger(options.directoryConcurrency) &&
+      options.directoryConcurrency >= 1 &&
+      options.directoryConcurrency <= 16,
+
+    'directory concurrency must be between 1 and 16'
+  )
+
+  assert.ok(
+    options.concurrency * options.directoryConcurrency <= 16,
+
+    'combined scan concurrency exceeds 16'
+  )
+
+  assert.ok(
     Number.isSafeInteger(options.runs) && options.runs >= 1 && options.runs <= 10,
+
     'runs must be between 1 and 10'
   )
 
-  assert.ok(options.profile === 'on' || options.profile === 'off', 'profile must be on or off')
   assert.ok(
-    options.rootValidation === 'strict' || options.rootValidation === 'discovery-metadata',
+    options.profile === 'on' || options.profile === 'off',
+
+    'profile must be on or off'
+  )
+
+  assert.ok(
+    ['strict', 'discovery-metadata', 'directory-context'].includes(options.rootValidation),
+
     'Invalid root validation mode'
   )
 
@@ -216,19 +251,14 @@ async function runTrial(dataset, options, trial) {
 
   try {
     const workspaceManager = new WorkspaceManager(new WorkspaceRepository(database))
-
     const workspace = await workspaceManager.openDirectory(dataset.root)
-
     const guard = new PathGuard(workspaceManager, [], options.rootValidation)
-
     scanManager = new ScanManager(guard, {
-      concurrency: options.concurrency
+      concurrency: options.concurrency,
+      directoryConcurrency: options.directoryConcurrency
     })
-
     catalogService = new FileCatalogService(scanManager, guard)
-
     const browser = new DirectoryBrowser(guard)
-
     const profiler = new PerformanceProfiler()
 
     // ------------------------------------
@@ -597,41 +627,26 @@ async function main() {
 
     const report = {
       schemaVersion: 1,
-
       reportId,
-
       generatedAt: new Date().toISOString(),
-
       benchmark: 'fileflow-discovery-baseline',
-
       git,
-
       environment,
-
       options,
-
       scanPolicy: {
         ...DEFAULT_SCAN_POLICY,
-
-        concurrency: options.concurrency
+        concurrency: options.concurrency,
+        directoryConcurrency: options.directoryConcurrency
       },
-
       dataset: {
         shape: dataset.shape,
-
         files: dataset.fileCount,
-
         directories: dataset.expectedDirectories,
-
         entries: dataset.expectedEntries,
-
         depth: dataset.directoryDepth,
-
         totalBytes: dataset.expectedBytes
       },
-
       summary,
-
       trials
     }
 
@@ -645,6 +660,7 @@ async function main() {
         options.shape,
         options.files,
         `c${options.concurrency}`,
+        `d${options.directoryConcurrency}`,
         options.profile,
         options.rootValidation,
         reportId
