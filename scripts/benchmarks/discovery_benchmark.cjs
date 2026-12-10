@@ -23,6 +23,8 @@ const {
   DirectoryBrowser,
   FileCatalogService,
   PerformanceProfiler,
+  ResourceBudget,
+  runWithResourceBudget,
   runWithProfiler,
   DEFAULT_SCAN_POLICY
 } = require('../../packages/core/dist/index.js')
@@ -30,6 +32,8 @@ const {
 const { createDiscoveryDataset } = require('./discovery_dataset.cjs')
 
 const { measureResources } = require('./resource_monitor.cjs')
+
+const { runBudgetedTrial, writeMatrixReport } = require('./discovery_benchmark_support.cjs')
 
 const PROJECT_ROOT = resolve(
   __dirname,
@@ -49,76 +53,57 @@ function readOptions() {
         type: 'string',
         default: '1000'
       },
-
       shape: {
         type: 'string',
         default: 'wide'
       },
-
       concurrency: {
         type: 'string',
         default: String(DEFAULT_SCAN_POLICY.concurrency)
       },
-
       'directory-concurrency': {
         type: 'string',
         default: '1'
       },
-
       runs: {
         type: 'string',
         default: '3'
       },
-
       profile: {
         type: 'string',
         default: 'on'
       },
-
       'root-validation': {
         type: 'string',
         default: 'strict'
       },
       'io-concurrency': { type: 'string', default: '16' }
     },
-
     strict: true
   })
 
   const options = {
     files: Number(values.files),
-
     shape: values.shape,
-
     concurrency: Number(values.concurrency),
-
     directoryConcurrency: Number(values['directory-concurrency']),
-
     runs: Number(values.runs),
-
     profile: values.profile,
-
     rootValidation: values['root-validation'],
     ioConcurrency: Number(values['io-concurrency'])
   }
 
   assert.ok(
     Number.isSafeInteger(options.files) && options.files >= 1 && options.files <= 10_000,
-
     'files must be between 1 and 10000'
   )
 
-  assert.ok(
-    options.shape === 'wide' || options.shape === 'deep',
-
-    'shape must be wide or deep'
-  )
+  assert.ok(options.shape === 'wide' || options.shape === 'deep', 'shape must be wide or deep')
 
   assert.ok(
     Number.isSafeInteger(options.concurrency) &&
       options.concurrency >= 1 &&
       options.concurrency <= 16,
-
     'concurrency must be between 1 and 16'
   )
 
@@ -126,31 +111,23 @@ function readOptions() {
     Number.isSafeInteger(options.directoryConcurrency) &&
       options.directoryConcurrency >= 1 &&
       options.directoryConcurrency <= 16,
-
     'directory concurrency must be between 1 and 16'
   )
 
   assert.ok(
     options.concurrency * options.directoryConcurrency <= 16,
-
     'combined scan concurrency exceeds 16'
   )
 
   assert.ok(
     Number.isSafeInteger(options.runs) && options.runs >= 1 && options.runs <= 10,
-
     'runs must be between 1 and 10'
   )
 
-  assert.ok(
-    options.profile === 'on' || options.profile === 'off',
-
-    'profile must be on or off'
-  )
+  assert.ok(options.profile === 'on' || options.profile === 'off', 'profile must be on or off')
 
   assert.ok(
     ['strict', 'discovery-metadata', 'directory-context'].includes(options.rootValidation),
-
     'Invalid root validation mode'
   )
   assert.ok(
@@ -167,43 +144,25 @@ function readOptions() {
  */
 function getGitInfo() {
   try {
-    const revision = execFileSync(
-      'git',
+    const revision = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: PROJECT_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim()
 
-      ['rev-parse', 'HEAD'],
-
-      {
-        cwd: PROJECT_ROOT,
-
-        encoding: 'utf8',
-
-        stdio: ['ignore', 'pipe', 'ignore']
-      }
-    ).trim()
-
-    const status = execFileSync(
-      'git',
-
-      ['status', '--porcelain'],
-
-      {
-        cwd: PROJECT_ROOT,
-
-        encoding: 'utf8',
-
-        stdio: ['ignore', 'pipe', 'ignore']
-      }
-    ).trim()
+    const status = execFileSync('git', ['status', '--porcelain'], {
+      cwd: PROJECT_ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim()
 
     return {
       revision,
-
       dirty: status.length > 0
     }
   } catch {
     return {
       revision: null,
-
       dirty: null
     }
   }
@@ -214,9 +173,7 @@ function getGitInfo() {
  */
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b)
-
   const middle = Math.floor(sorted.length / 2)
-
   return sorted.length % 2 === 0 ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle]
 }
 
@@ -225,12 +182,9 @@ function median(values) {
  */
 function measureSync(execute) {
   const started = performance.now()
-
   const value = execute()
-
   return {
     value,
-
     elapsedMs: performance.now() - started
   }
 }
@@ -238,13 +192,7 @@ function measureSync(execute) {
 /**
  * 可选择是否启用函数级性能分析。
  */
-function executeProfiled(
-  enabled,
-
-  profiler,
-
-  execute
-) {
+function executeProfiled(enabled, profiler, execute) {
   return enabled ? runWithProfiler(profiler, execute) : execute()
 }
 
@@ -286,49 +234,19 @@ async function runTrial(dataset, options, trial) {
     const scan = scanMeasurement.value
 
     // 正确性是性能实验的前置条件。
-    assert.equal(
-      scan.status,
+    assert.equal(scan.status, 'completed', JSON.stringify(scan.error))
 
-      'completed',
+    assert.equal(scan.coverage, 'complete')
 
-      JSON.stringify(scan.error)
-    )
+    assert.equal(scan.progress.files, dataset.fileCount)
 
-    assert.equal(
-      scan.coverage,
+    assert.equal(scan.progress.directories, dataset.expectedDirectories)
 
-      'complete'
-    )
+    assert.equal(scan.progress.examinedEntries, dataset.expectedEntries)
 
-    assert.equal(
-      scan.progress.files,
+    assert.equal(scan.progress.scannedDirectories, dataset.expectedDirectories + 1)
 
-      dataset.fileCount
-    )
-
-    assert.equal(
-      scan.progress.directories,
-
-      dataset.expectedDirectories
-    )
-
-    assert.equal(
-      scan.progress.examinedEntries,
-
-      dataset.expectedEntries
-    )
-
-    assert.equal(
-      scan.progress.scannedDirectories,
-
-      dataset.expectedDirectories + 1
-    )
-
-    assert.deepEqual(
-      scan.progress.issues,
-
-      []
-    )
+    assert.deepEqual(scan.progress.issues, [])
 
     const scanElapsedMs = scanMeasurement.metrics.elapsedMs
 
@@ -346,17 +264,9 @@ async function runTrial(dataset, options, trial) {
 
     assert.ok(summary)
 
-    assert.equal(
-      summary.statistics.totalFiles,
+    assert.equal(summary.statistics.totalFiles, dataset.fileCount)
 
-      dataset.fileCount
-    )
-
-    assert.equal(
-      summary.statistics.totalBytes,
-
-      dataset.expectedBytes
-    )
+    assert.equal(summary.statistics.totalBytes, dataset.expectedBytes)
 
     // ------------------------------------
     // 3. Catalog Query Benchmark
@@ -364,45 +274,33 @@ async function runTrial(dataset, options, trial) {
 
     const baseQuery = {
       workspaceId: workspace.id,
-
       taskId: scan.taskId,
-
       kind: 'file',
-
       sortBy: 'name',
-
       sortDirection: 'asc',
-
       directoriesFirst: false,
-
       offset: 0,
-
       limit: 100
     }
 
     const queryCases = [
       {
         name: 'all-files',
-
         query: baseQuery
       },
 
       {
         name: 'filename-search',
-
         query: {
           ...baseQuery,
-
           search: 'file-000'
         }
       },
 
       {
         name: 'category-filter',
-
         query: {
           ...baseQuery,
-
           category: 'document'
         }
       }
@@ -412,24 +310,17 @@ async function runTrial(dataset, options, trial) {
 
     for (const testCase of queryCases) {
       const samplesMs = []
-
       let totalMatches = 0
-
       for (let index = 0; index < 5; index++) {
         const measured = measureSync(() => catalogService.query(testCase.query))
-
         samplesMs.push(measured.elapsedMs)
-
         totalMatches = measured.value.total
       }
 
       queries.push({
         name: testCase.name,
-
         samplesMs,
-
         medianMs: median(samplesMs),
-
         totalMatches
       })
     }
@@ -442,34 +333,20 @@ async function runTrial(dataset, options, trial) {
 
     const browserStarted = performance.now()
 
-    const listing = await executeProfiled(
-      options.profile === 'on',
-
-      browserProfiler,
-
-      () =>
-        browser.list({
-          workspaceId: workspace.id,
-
-          relativePath: '.',
-
-          includeHidden: false,
-
-          directoriesOnly: false,
-
-          offset: 0,
-
-          limit: 100
-        })
+    const listing = await executeProfiled(options.profile === 'on', browserProfiler, () =>
+      browser.list({
+        workspaceId: workspace.id,
+        relativePath: '.',
+        includeHidden: false,
+        directoriesOnly: false,
+        offset: 0,
+        limit: 100
+      })
     )
 
     const browserElapsedMs = performance.now() - browserStarted
 
-    assert.deepEqual(
-      listing.skipped,
-
-      []
-    )
+    assert.deepEqual(listing.skipped, [])
 
     // ------------------------------------
     // 5. Trial Report
@@ -477,18 +354,12 @@ async function runTrial(dataset, options, trial) {
 
     return {
       trial,
-
       scan: {
         status: scan.status,
-
         coverage: scan.coverage,
-
         progress: scan.progress,
-
         elapsedMs: scanElapsedMs,
-
         filesPerSecond,
-
         entriesPerSecond
       },
 
@@ -498,17 +369,13 @@ async function runTrial(dataset, options, trial) {
 
       catalog: {
         buildMs: catalogBuild.elapsedMs,
-
         statistics: summary.statistics,
-
         queries
       },
 
       directory: {
         elapsedMs: browserElapsedMs,
-
         returnedEntries: listing.entries.length,
-
         operations: browserProfiler.getMetrics()
       }
     }
@@ -518,7 +385,6 @@ async function runTrial(dataset, options, trial) {
     try {
       if (scanManager) {
         await scanManager.waitForIdle()
-
         scanManager.dispose()
       }
     } finally {
@@ -532,84 +398,55 @@ async function runTrial(dataset, options, trial) {
  */
 async function main() {
   const options = readOptions()
-
   const reportId = randomUUID()
 
   const environment = {
     nodeVersion: process.version,
-
     uvVersion: process.versions.uv,
-
     platform: process.platform,
-
     architecture: process.arch,
-
     osRelease: release(),
-
     cpuModel: cpus()[0]?.model ?? 'Unknown',
-
     logicalCPUs: cpus().length,
-
     systemMemoryBytes: totalmem(),
-
     uvThreadpoolSize: process.env.UV_THREADPOOL_SIZE ?? null
   }
 
   const git = getGitInfo()
 
   console.log('[Benchmark] Options:', options)
-
   console.log('[Benchmark] Environment:', environment)
-
   console.log('[Benchmark] Generating dataset...')
 
-  const dataset = await createDiscoveryDataset(
-    options.files,
-
-    options.shape
-  )
+  const dataset = await createDiscoveryDataset(options.files, options.shape)
 
   try {
     const trials = []
 
     for (let trial = 1; trial <= options.runs; trial++) {
       console.log(`[Benchmark] Trial ${trial}/${options.runs}`)
-
-      const result = await runTrial(
-        dataset,
-
+      const result = await runBudgetedTrial(
+        { ResourceBudget, runWithResourceBudget },
         options,
-
-        trial
+        () => runTrial(dataset, options, trial)
       )
-
       trials.push(result)
 
       console.log(`  Scan: ${result.scan.elapsedMs.toFixed(2)} ms`)
-
       console.log(`  Files/s: ${result.scan.filesPerSecond.toFixed(2)}`)
-
       console.log(`  Entries/s: ${result.scan.entriesPerSecond.toFixed(2)}`)
-
       console.log(`  Catalog: ${result.catalog.buildMs.toFixed(2)} ms`)
-
       console.log(`  Directory: ${result.directory.elapsedMs.toFixed(2)} ms`)
-
       console.log(`  Coverage: ${result.scan.coverage}`)
 
       if (options.profile === 'on') {
         console.table(
           result.operations.map((operation) => ({
             operation: operation.operation,
-
             calls: operation.calls,
-
             errors: operation.errors,
-
             totalMs: Number(operation.totalMs.toFixed(2)),
-
             averageMs: Number(operation.averageMs.toFixed(3)),
-
             p95Ms: Number(operation.p95Ms.toFixed(3))
           }))
         )
@@ -618,15 +455,10 @@ async function main() {
 
     const summary = {
       medianScanMs: median(trials.map((trial) => trial.scan.elapsedMs)),
-
       medianFilesPerSecond: median(trials.map((trial) => trial.scan.filesPerSecond)),
-
       medianEntriesPerSecond: median(trials.map((trial) => trial.scan.entriesPerSecond)),
-
       medianCatalogBuildMs: median(trials.map((trial) => trial.catalog.buildMs)),
-
       medianDirectoryMs: median(trials.map((trial) => trial.directory.elapsedMs)),
-
       maximumSampledRSSBytes: Math.max(
         ...trials.map((trial) => trial.resources.memory.sampledPeakRSSBytes)
       )
@@ -668,6 +500,7 @@ async function main() {
         options.files,
         `c${options.concurrency}`,
         `d${options.directoryConcurrency}`,
+        `b${options.ioConcurrency}`,
         options.profile,
         options.rootValidation,
         reportId
@@ -679,6 +512,7 @@ async function main() {
       encoding: 'utf8',
       flag: 'wx'
     })
+    writeMatrixReport(report)
 
     console.log('\n[Benchmark] Summary')
 

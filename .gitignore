@@ -86,6 +86,8 @@ playwright/.auth/
 /storage/
 /artifacts/
 /private/
+/benchmarks/
+/benchmark-matrix-results/
 
 # ==================================================
 # 7. 数据库与向量索引
