@@ -1,9 +1,25 @@
+import { ErrorCode } from '@fileflow/protocol'
+import { CoreError } from '../errors.js'
 import type { FileIdentity } from './filesystem_identity.js'
 
 export interface DirectoryGrant {
   readonly workspaceId: string
   readonly rootPath: string
   readonly identity: FileIdentity
+}
+
+// Keep the mutable controller private; the grant's public shape stays unchanged.
+const revocations = new WeakMap<DirectoryGrant, AbortController>()
+
+export function getGrantRevocationSignal(grant: DirectoryGrant): AbortSignal | undefined {
+  return revocations.get(grant)?.signal
+}
+
+function invalidate(grant: DirectoryGrant | null): void {
+  if (grant)
+    revocations
+      .get(grant)
+      ?.abort(new CoreError(ErrorCode.PERMISSION_DENIED, 'Workspace authorization has changed'))
 }
 
 /**
@@ -19,15 +35,18 @@ export class PermissionRegistry {
    * 每次授权也创建新的 Grant 对象。
    */
   replace(workspaceId: string, rootPath: string, identity: FileIdentity): void {
-    this.grant = Object.freeze({
+    const previous = this.grant
+    const next = Object.freeze({
       workspaceId,
       rootPath,
       identity: Object.freeze({
         dev: identity.dev,
-
         ino: identity.ino
       })
     })
+    revocations.set(next, new AbortController())
+    this.grant = next
+    invalidate(previous)
   }
 
   /**
@@ -51,6 +70,8 @@ export class PermissionRegistry {
    * 撤销当前会话授权。
    */
   revoke(): void {
+    const previous = this.grant
     this.grant = null
+    invalidate(previous)
   }
 }

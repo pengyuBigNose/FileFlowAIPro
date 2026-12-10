@@ -1,5 +1,3 @@
-import { opendir } from 'node:fs/promises'
-import type { Dir } from 'node:fs'
 import { performance } from 'node:perf_hooks'
 import {
   ErrorCode,
@@ -19,8 +17,13 @@ import { FileMetadataReader } from './file_metadata.js'
 import { isHiddenName } from './file_classifier.js'
 import { buildChildPath } from './directory_entry.js'
 import { createScanPolicy, type ScanPolicy } from './scan_policy.js'
-import { profileAsync } from '../observability/performance_profiler.js'
+import {
+  openBudgetedDirectory,
+  withDirectoryCleanup,
+  type BudgetedDirectory
+} from '../concurrency/filesystem_io.js'
 import { runDirectoryTasks } from './scan_coordinator.js'
+import { runDiscoveryScope } from './request_scope.js'
 
 /**
  * 待遍历的目录。
@@ -122,6 +125,24 @@ export class DirectoryScanner {
     const signal = externalSignal
       ? AbortSignal.any([externalSignal, internalStop.signal])
       : internalStop.signal
+    if (grant.workspaceId !== options.workspaceId) {
+      throw new CoreError(
+        ErrorCode.PERMISSION_DENIED,
+        'Scan authorization does not match workspace'
+      )
+    }
+    return runDiscoveryScope(this.pathGuard, grant, signal, (requestSignal) =>
+      this.scanInternal(options, grant, internalStop, requestSignal, onProgress)
+    )
+  }
+
+  private async scanInternal(
+    options: ScanOptions,
+    grant: DirectoryGrant,
+    internalStop: AbortController,
+    signal: AbortSignal,
+    onProgress?: ScanProgressListener
+  ): Promise<ScanOutcome> {
     const started = performance.now()
     const progress = createScanProgress()
     const entries: FileEntry[] = []
@@ -130,7 +151,6 @@ export class DirectoryScanner {
     const pending: PendingDirectory[] = [
       {
         relativePath: '.',
-
         depth: 0
       }
     ]
@@ -141,9 +161,7 @@ export class DirectoryScanner {
      * 检查取消与会话授权状态。
      */
     const assertActive = (): void => {
-      if (signal?.aborted) {
-        throw new CoreError(ErrorCode.CANCELLED, 'File scan was cancelled')
-      }
+      signal.throwIfAborted()
 
       if (grant.workspaceId !== options.workspaceId) {
         throw new CoreError(
@@ -217,13 +235,19 @@ export class DirectoryScanner {
         results = await Promise.allSettled(
           batch.map(async (candidate): Promise<FileEntry> => {
             assertActive()
+
             const entry = await this.metadataReader.read(
               options.workspaceId,
+
               candidate.relativePath,
+
               candidate.kind,
+
               grant
             )
+
             assertActive()
+
             return entry
           })
         )
@@ -242,6 +266,7 @@ export class DirectoryScanner {
         if (result.status === 'rejected') {
           if (isRecoverableError(result.reason)) {
             recordIssue(result.reason.code)
+
             continue
           }
 
@@ -254,6 +279,7 @@ export class DirectoryScanner {
 
         if (entry.kind === 'file') {
           progress.files++
+
           continue
         }
 
@@ -265,11 +291,17 @@ export class DirectoryScanner {
           // 保留该目录的元数据，
           // 但不继续枚举它的子项。
           progress.depthLimitedDirectories++
+
           continue
+        }
+
+        if (pending.length >= this.policy.maxPendingDirectories) {
+          throw new CoreError(ErrorCode.CONFLICT, 'Pending directory capacity exceeded')
         }
 
         pending.push({
           relativePath: entry.relativePath,
+
           depth: childDepth
         })
       }
@@ -297,7 +329,7 @@ export class DirectoryScanner {
       assertActive()
       if (progress.entryLimitReached) return
       let checked: CheckedPath
-      let handle: Dir
+      let handle: BudgetedDirectory
 
       /**
        * 打开并验证待扫描目录。
@@ -323,9 +355,10 @@ export class DirectoryScanner {
         // Reserve before the first await; two workers cannot claim the same identity.
         visitedDirectories.add(identityKey)
         try {
-          handle = await profileAsync('filesystem.opendir', () =>
-            opendir(checked.absolutePath, { recursive: false, bufferSize: 32 })
-          )
+          handle = await openBudgetedDirectory(checked.absolutePath, 'traversal', {
+            recursive: false,
+            bufferSize: 32
+          })
         } catch (error) {
           visitedDirectories.delete(identityKey)
           throw error
@@ -349,119 +382,116 @@ export class DirectoryScanner {
         // 子目录无法打开时，
         // 确认根目录及授权仍然有效后再跳过。
         await this.pathGuard.revalidate(checkedRoot)
-
         assertActive()
         recordIssue(normalized.code)
         publish()
-
         return
       }
 
       // ---------------------------------------
       // 流式枚举当前目录
       // ---------------------------------------
-      try {
-        assertActive()
-        // 打开句柄后再次验证目录。
-        await this.pathGuard.revalidate(checked)
-        assertActive()
-        progress.currentDirectory = directory.relativePath
-        publish()
-        const seenNames = new Set<string>()
-        let batch: ScanCandidate[] = []
-        let fullyEnumerated = false
-        while (true) {
+      await withDirectoryCleanup(handle, async () => {
+        try {
           assertActive()
-          if (progress.entryLimitReached) break
-          const dirent = await profileAsync('filesystem.directory.read', () => handle.read())
+          // 打开句柄后再次验证目录。
+          await this.pathGuard.revalidate(checked)
           assertActive()
-          if (dirent === null) {
-            fullyEnumerated = true
-            break
-          }
-
-          // 读取到额外条目才确认发生截断。
-          if (progress.examinedEntries >= this.policy.maxEntries) {
-            progress.entryLimitReached = true
-            break
-          }
-
-          // Check and increment in the same synchronous turn, across all workers.
-          progress.examinedEntries++
-          const name = dirent.name
-
-          if (seenNames.has(name)) {
-            throw new CoreError(ErrorCode.CONFLICT, 'Directory changed during scan')
-          }
-
-          seenNames.add(name)
-
-          if (!options.includeHidden && isHiddenName(name)) {
-            progress.hiddenSkipped++
-            publish()
-            continue
-          }
-
-          // 拒绝链接和不支持的特殊对象。
-          if (dirent.isSymbolicLink()) {
-            recordIssue(ErrorCode.PERMISSION_DENIED)
-            publish()
-            continue
-          }
-
-          let kind: FileKind
-
-          if (dirent.isDirectory()) {
-            kind = 'directory'
-          } else if (dirent.isFile()) {
-            kind = 'file'
-          } else {
-            recordIssue(ErrorCode.PERMISSION_DENIED)
-            publish()
-            continue
-          }
-
-          let childPath: string
-
-          try {
-            childPath = buildChildPath(directory.relativePath, name)
-          } catch (error) {
-            if (!isRecoverableError(error)) {
-              throw error
+          progress.currentDirectory = directory.relativePath
+          publish()
+          const seenNames = new Set<string>()
+          let batch: ScanCandidate[] = []
+          let fullyEnumerated = false
+          while (true) {
+            assertActive()
+            if (progress.entryLimitReached) break
+            const dirent = await handle.read()
+            assertActive()
+            if (dirent === null) {
+              fullyEnumerated = true
+              break
             }
-            recordIssue(error.code)
-            publish()
-            continue
+
+            // 读取到额外条目才确认发生截断。
+            if (progress.examinedEntries >= this.policy.maxEntries) {
+              progress.entryLimitReached = true
+              break
+            }
+
+            // Check and increment in the same synchronous turn, across all workers.
+            progress.examinedEntries++
+            const name = dirent.name
+
+            if (seenNames.has(name)) {
+              throw new CoreError(ErrorCode.CONFLICT, 'Directory changed during scan')
+            }
+
+            seenNames.add(name)
+
+            if (!options.includeHidden && isHiddenName(name)) {
+              progress.hiddenSkipped++
+              publish()
+              continue
+            }
+
+            // 拒绝链接和不支持的特殊对象。
+            if (dirent.isSymbolicLink()) {
+              recordIssue(ErrorCode.PERMISSION_DENIED)
+              publish()
+              continue
+            }
+
+            let kind: FileKind
+
+            if (dirent.isDirectory()) {
+              kind = 'directory'
+            } else if (dirent.isFile()) {
+              kind = 'file'
+            } else {
+              recordIssue(ErrorCode.PERMISSION_DENIED)
+              publish()
+              continue
+            }
+
+            let childPath: string
+
+            try {
+              childPath = buildChildPath(directory.relativePath, name)
+            } catch (error) {
+              if (!isRecoverableError(error)) {
+                throw error
+              }
+              recordIssue(error.code)
+              publish()
+              continue
+            }
+
+            batch.push({
+              name,
+              relativePath: childPath,
+              kind
+            })
+
+            if (batch.length >= this.policy.concurrency) {
+              await processBatch(directory, checked, batch)
+              batch = []
+            }
           }
 
-          batch.push({
-            name,
-            relativePath: childPath,
-            kind
-          })
+          // 处理不足一个批次的剩余项目。
+          await processBatch(directory, checked, batch)
 
-          if (batch.length >= this.policy.concurrency) {
-            await processBatch(directory, checked, batch)
-            batch = []
+          await this.pathGuard.revalidate(checked)
+
+          assertActive()
+
+          if (fullyEnumerated) {
+            progress.scannedDirectories++
           }
+        } catch (error) {
+          normalizeFilesystemError(error)
         }
-
-        // 处理不足一个批次的剩余项目。
-        await processBatch(directory, checked, batch)
-
-        await this.pathGuard.revalidate(checked)
-
-        assertActive()
-
-        if (fullyEnumerated) {
-          progress.scannedDirectories++
-        }
-      } catch (error) {
-        normalizeFilesystemError(error)
-      } finally {
-        // 正常结束、异常或取消均释放目录句柄。
-        await profileAsync('filesystem.directory.close', () => handle.close())
-      }
+      })
 
       assertActive()
 

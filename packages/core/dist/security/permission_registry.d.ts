@@ -4,6 +4,7 @@ export interface DirectoryGrant {
     readonly rootPath: string;
     readonly identity: FileIdentity;
 }
+export declare function getGrantRevocationSignal(grant: DirectoryGrant): AbortSignal | undefined;
 /**
  * 当前会话的目录授权注册表。
  */

@@ -13,6 +13,7 @@ import { inspectEntry, lstatOrNull } from './filesystem_inspector.js'
 import { runDirectoryContextBatch } from './directory_context.js'
 import { inspectContextChild } from './child_entry_guard.js'
 import { profileAsync } from '../observability/performance_profiler.js'
+import { assertFilesystemScopeActive } from '../concurrency/filesystem_scope.js'
 
 export type PathIntent = 'read-file' | 'list-directory' | 'create-preview'
 
@@ -160,6 +161,7 @@ export class PathGuard {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Directory context mode is not enabled')
     }
     const assertActive = (): void => {
+      assertFilesystemScopeActive()
       if (signal?.aborted) {
         throw new CoreError(ErrorCode.CANCELLED, 'Directory context was cancelled')
       }

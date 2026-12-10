@@ -11,6 +11,7 @@ import { parseRelativePath } from '../security/path_policy.js'
 import { classifyFile, getFileExtension, isHiddenName } from './file_classifier.js'
 import type { DirectoryGrant } from '../security/permission_registry.js'
 import { profileAsync } from '../observability/performance_profiler.js'
+import { assertFilesystemScopeActive } from '../concurrency/filesystem_scope.js'
 
 /**
  * 将 BigInt 文件大小转换为安全的 JS number。
@@ -27,11 +28,9 @@ function normalizeFileSize(size: bigint): number {
  */
 function extractMetadata(name: string, metadata: VerifiedMetadata): FileMetadata {
   const modifiedAt = new Date(metadata.modifiedAtMs)
-
   if (!Number.isFinite(modifiedAt.getTime())) {
     throw new CoreError(ErrorCode.INTERNAL_ERROR, 'Invalid file modification time')
   }
-
   const createdAt =
     metadata.createdAtMs === null ? null : new Date(metadata.createdAtMs).toISOString()
   return {
@@ -102,7 +101,6 @@ export class FileMetadataReader {
     if (metadata.kind !== kind) {
       throw new CoreError(ErrorCode.CONFLICT, 'File entry type has changed')
     }
-
     return this.buildEntry(workspaceId, normalizedPath, name, kind, metadata)
   }
 
@@ -131,6 +129,7 @@ export class FileMetadataReader {
         return { status: 'rejected', reason }
       }
     })
+    assertFilesystemScopeActive()
     this.pathGuard.assertAuthorization(parent.grant)
     if (signal?.aborted) throw new CoreError(ErrorCode.CANCELLED, 'Directory context was cancelled')
     return entries

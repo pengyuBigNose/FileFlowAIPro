@@ -78,7 +78,8 @@ function readOptions() {
       'root-validation': {
         type: 'string',
         default: 'strict'
-      }
+      },
+      'io-concurrency': { type: 'string', default: '16' }
     },
 
     strict: true
@@ -97,7 +98,8 @@ function readOptions() {
 
     profile: values.profile,
 
-    rootValidation: values['root-validation']
+    rootValidation: values['root-validation'],
+    ioConcurrency: Number(values['io-concurrency'])
   }
 
   assert.ok(
@@ -151,7 +153,12 @@ function readOptions() {
 
     'Invalid root validation mode'
   )
-
+  assert.ok(
+    Number.isSafeInteger(options.ioConcurrency) &&
+      options.ioConcurrency >= 1 &&
+      options.ioConcurrency <= 64,
+    'io concurrency must be between 1 and 64'
+  )
   return options
 }
 

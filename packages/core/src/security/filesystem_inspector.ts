@@ -1,4 +1,4 @@
-'这一层负责实际访问文件系统元数据，统一处理目录、符号链接、硬链接和异常情况。'
+// 这一层负责实际访问文件系统元数据，统一处理目录、符号链接、硬链接和异常情况。
 
 import { lstat, realpath } from 'node:fs/promises'
 import type { BigIntStats } from 'node:fs'
@@ -7,7 +7,7 @@ import { ErrorCode } from '@fileflow/protocol'
 
 import { CoreError } from '../errors.js'
 import { getFileIdentity, sameFileIdentity } from './filesystem_identity.js'
-import { profileAsync } from '../observability/performance_profiler.js'
+import { runFilesystemIO } from '../concurrency/filesystem_io.js'
 
 /**
  * 将文件系统异常转换为标准 CoreError。
@@ -39,7 +39,7 @@ export function normalizeFilesystemError(error: unknown): never {
  */
 export async function lstatOrNull(path: string): Promise<BigIntStats | null> {
   try {
-    return await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
+    return await runFilesystemIO('filesystem.lstat', () => lstat(path, { bigint: true }))
   } catch (error) {
     const code = (error as NodeJS.ErrnoException | null)?.code
 
@@ -56,10 +56,7 @@ export async function lstatOrNull(path: string): Promise<BigIntStats | null> {
  */
 export async function inspectEntry(path: string): Promise<BigIntStats> {
   try {
-    // const before = await lstat(path, {
-    //   bigint: true
-    // })
-    const before = await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
+    const before = await runFilesystemIO('filesystem.lstat', () => lstat(path, { bigint: true }))
 
     if (before.isSymbolicLink()) {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Symbolic links are not allowed')
@@ -75,7 +72,7 @@ export async function inspectEntry(path: string): Promise<BigIntStats> {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Hard-linked files are not allowed')
     }
 
-    const canonicalPath = await profileAsync('filesystem.realpath', () => realpath(path))
+    const canonicalPath = await runFilesystemIO('filesystem.realpath', () => realpath(path))
 
     // 要求使用规范化后的实际路径名称。
     if (canonicalPath !== path) {
@@ -86,7 +83,7 @@ export async function inspectEntry(path: string): Promise<BigIntStats> {
     }
 
     // 再次采集元数据，检查验证期间的对象变化。
-    const after = await profileAsync('filesystem.lstat', () => lstat(path, { bigint: true }))
+    const after = await runFilesystemIO('filesystem.lstat', () => lstat(path, { bigint: true }))
 
     if (
       after.isSymbolicLink() ||
@@ -119,14 +116,14 @@ export async function inspectDirectoryChain(absolutePath: string): Promise<BigIn
 
   try {
     let current = root
-    let metadata = await profileAsync('filesystem.lstat', () => lstat(current, { bigint: true }))
+    let metadata = await runFilesystemIO('filesystem.lstat', () => lstat(current, { bigint: true }))
     if (metadata.isSymbolicLink() || !metadata.isDirectory()) {
       throw new CoreError(ErrorCode.PERMISSION_DENIED, 'Invalid filesystem root')
     }
     const segments = absolutePath.slice(root.length).split(sep).filter(Boolean)
     for (const segment of segments) {
       current = join(current, segment)
-      metadata = await profileAsync('filesystem.lstat', () => lstat(current, { bigint: true }))
+      metadata = await runFilesystemIO('filesystem.lstat', () => lstat(current, { bigint: true }))
       if (metadata.isSymbolicLink()) {
         throw new CoreError(
           ErrorCode.PERMISSION_DENIED,

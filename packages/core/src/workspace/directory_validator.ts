@@ -1,6 +1,6 @@
 '目录验证'
 
-import { realpath, opendir } from 'node:fs/promises'
+import { realpath } from 'node:fs/promises'
 import { isAbsolute, resolve, parse } from 'node:path'
 import { ErrorCode } from '@fileflow/protocol'
 import { CoreError } from '../errors.js'
@@ -16,6 +16,7 @@ import {
   normalizeFilesystemError
 } from '../security/filesystem_inspector.js'
 import { profileAsync } from '../observability/performance_profiler.js'
+import { runFilesystemIO, openBudgetedDirectory } from '../concurrency/filesystem_io.js'
 
 export interface ValidatedDirectory {
   readonly rootPath: string
@@ -65,7 +66,8 @@ export function validateRootPath(path: string): string {
 export async function inspectWorkspaceRoot(path: string): Promise<ValidatedDirectory> {
   return profileAsync('workspace.root.inspect', () => inspectWorkspaceRootInternal(path))
 }
-export async function inspectWorkspaceRootInternal(path: string): Promise<ValidatedDirectory> {
+
+async function inspectWorkspaceRootInternal(path: string): Promise<ValidatedDirectory> {
   const normalizedPath = validateRootPath(path)
   try {
     // 检查用户选择路径的所有祖先目录。
@@ -73,7 +75,7 @@ export async function inspectWorkspaceRootInternal(path: string): Promise<Valida
       inspectDirectoryChain(normalizedPath)
     )
     const canonicalPath = validateRootPath(
-      await profileAsync('filesystem.realpath', () => realpath(normalizedPath))
+      await runFilesystemIO('filesystem.realpath', () => realpath(normalizedPath))
     )
     // 再检查规范化路径上的目录链。
     const canonicalMetadata = await profileAsync('workspace.root.chain', () =>
@@ -85,8 +87,8 @@ export async function inspectWorkspaceRootInternal(path: string): Promise<Valida
     }
 
     // 验证目录是否能够实际打开。
-    const directory = await profileAsync('filesystem.opendir', () => opendir(canonicalPath))
-    await profileAsync('filesystem.directory.close', () => directory.close())
+    const directory = await openBudgetedDirectory(canonicalPath, 'validation')
+    await directory.close()
     // 目录打开之后再次检查祖先及最终对象。
     await profileAsync('workspace.root.chain', () => inspectDirectoryChain(canonicalPath))
     const verified = await inspectEntry(canonicalPath)
