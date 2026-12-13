@@ -16,7 +16,7 @@ import { normalizeFilesystemError } from '../security/filesystem_inspector.js'
 import { FileMetadataReader } from './file_metadata.js'
 import { isHiddenName } from './file_classifier.js'
 import { buildChildPath } from './directory_entry.js'
-import { createScanPolicy, type ScanPolicy } from './scan_policy.js'
+import { createScanPolicy, type ScanPolicy, type ResolvedScanPolicy } from './scan_policy.js'
 import {
   openBudgetedDirectory,
   withDirectoryCleanup,
@@ -24,6 +24,7 @@ import {
 } from '../concurrency/filesystem_io.js'
 import { runDirectoryTasks } from './scan_coordinator.js'
 import { runDiscoveryScope } from './request_scope.js'
+import { createScanExclusionMatcher, type ScanExclusionSummary } from './scan_exclusion.js'
 
 /**
  * 待遍历的目录。
@@ -50,10 +51,27 @@ interface ScanCandidate {
  * 不直接作为 Renderer IPC 响应，
  * 避免一次性传输大量 FileEntry。
  */
+export type ScanCoverageReason =
+  'entry-limit' | 'catalog-limit' | 'depth-limit' | 'filesystem-issues' | 'exclusions'
+
+export interface ScanCapacitySummary {
+  readonly maxEntries: number
+  readonly maxCatalogEntries: number
+  readonly maxPendingDirectories: number
+  readonly catalogLimitReached: boolean
+  readonly retainedEntries: number
+  readonly peakPendingDirectories: number
+  readonly reasons: readonly ScanCoverageReason[]
+}
+
 export interface ScanOutcome {
   entries: FileEntry[]
   progress: ScanProgress
   coverage: ScanCoverage
+  /** Core-only diagnostics, present when exclusions are configured. */
+  exclusions?: ScanExclusionSummary
+  /** Core-only diagnostics; not an IPC payload. */
+  capacity?: ScanCapacitySummary
 }
 
 export type ScanProgressListener = (progress: ScanProgress) => void
@@ -93,8 +111,9 @@ function isRecoverableError(error: unknown): error is CoreError {
  * FileFlow 递归目录扫描器。
  */
 export class DirectoryScanner {
-  private readonly policy: ScanPolicy
+  private readonly policy: ResolvedScanPolicy
   private readonly metadataReader: FileMetadataReader
+  private readonly matchesExclusion: ReturnType<typeof createScanExclusionMatcher> | undefined
 
   constructor(
     private readonly pathGuard: PathGuard,
@@ -102,6 +121,8 @@ export class DirectoryScanner {
   ) {
     this.policy = createScanPolicy(policy)
     this.metadataReader = new FileMetadataReader(pathGuard)
+    const rules = this.policy.exclusions
+    this.matchesExclusion = rules?.length ? createScanExclusionMatcher(rules) : undefined
   }
 
   /**
@@ -155,6 +176,11 @@ export class DirectoryScanner {
       }
     ]
 
+    let catalogLimitReached = false
+    let peakPendingDirectories = pending.length
+    const shouldStop = (): boolean => progress.entryLimitReached || catalogLimitReached
+    let skippedFiles = 0
+    let skippedDirectories = 0
     let lastPublished = -Infinity
 
     /**
@@ -275,6 +301,12 @@ export class DirectoryScanner {
 
         const entry = result.value
 
+        // Only an additional verified entry proves catalog truncation.
+        // No await between capacity check and publication: shared across workers.
+        if (entries.length >= this.policy.maxCatalogEntries) {
+          catalogLimitReached = true
+          continue
+        }
         entries.push(entry)
 
         if (entry.kind === 'file') {
@@ -304,6 +336,7 @@ export class DirectoryScanner {
 
           depth: childDepth
         })
+        peakPendingDirectories = Math.max(peakPendingDirectories, pending.length)
       }
 
       publish()
@@ -327,7 +360,7 @@ export class DirectoryScanner {
     // ---------------------------------------
     const scanDirectory = async (directory: PendingDirectory): Promise<void> => {
       assertActive()
-      if (progress.entryLimitReached) return
+      if (shouldStop()) return
       let checked: CheckedPath
       let handle: BudgetedDirectory
 
@@ -404,7 +437,7 @@ export class DirectoryScanner {
           let fullyEnumerated = false
           while (true) {
             assertActive()
-            if (progress.entryLimitReached) break
+            if (shouldStop()) break
             const dirent = await handle.read()
             assertActive()
             if (dirent === null) {
@@ -466,9 +499,19 @@ export class DirectoryScanner {
               continue
             }
 
+            // Prune only after existing hidden/link/kind/path checks.
+            // The observed item consumes budget; its unobserved descendants do not.
+            if (this.matchesExclusion?.(childPath, kind)) {
+              if (kind === 'directory') skippedDirectories++
+              else skippedFiles++
+              publish()
+              continue
+            }
+
             batch.push({
               name,
               relativePath: childPath,
+
               kind
             })
 
@@ -500,14 +543,14 @@ export class DirectoryScanner {
 
     if (this.policy.directoryConcurrency === 1) {
       // Preserve the original DFS order and call counts by default.
-      while (pending.length > 0 && !progress.entryLimitReached) {
+      while (pending.length > 0 && !shouldStop()) {
         await scanDirectory(pending.pop()!)
       }
     } else {
       await runDirectoryTasks({
         concurrency: this.policy.directoryConcurrency,
         takeNext: () => pending.pop(),
-        shouldStop: () => progress.entryLimitReached,
+        shouldStop,
         assertActive,
         onFailure: (error) => internalStop.abort(error),
         worker: scanDirectory
@@ -519,20 +562,35 @@ export class DirectoryScanner {
 
     assertActive()
     progress.currentDirectory = null
-    const coverage: ScanCoverage =
-      progress.entryLimitReached || progress.depthLimitedDirectories > 0 || issues.size > 0
-        ? 'partial'
-        : 'complete'
+    const reasons: ScanCoverageReason[] = []
+    if (progress.entryLimitReached) reasons.push('entry-limit')
+    if (catalogLimitReached) reasons.push('catalog-limit')
+    if (progress.depthLimitedDirectories > 0) reasons.push('depth-limit')
+    if (issues.size > 0) reasons.push('filesystem-issues')
+    if (skippedFiles > 0 || skippedDirectories > 0) reasons.push('exclusions')
+    const coverage: ScanCoverage = reasons.length > 0 ? 'partial' : 'complete'
     const finalProgress = getProgress()
     onProgress?.({
       ...finalProgress,
       issues: finalProgress.issues.map((issue) => ({ ...issue }))
     })
+
     assertActive()
+
     return {
       entries,
       progress: finalProgress,
-      coverage
+      coverage,
+      capacity: {
+        maxEntries: this.policy.maxEntries,
+        maxCatalogEntries: this.policy.maxCatalogEntries,
+        maxPendingDirectories: this.policy.maxPendingDirectories,
+        catalogLimitReached,
+        retainedEntries: entries.length,
+        peakPendingDirectories,
+        reasons
+      },
+      ...(this.matchesExclusion ? { exclusions: { skippedFiles, skippedDirectories } } : {})
     }
   }
 }

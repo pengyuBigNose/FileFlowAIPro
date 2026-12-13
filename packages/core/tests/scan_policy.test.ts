@@ -34,7 +34,12 @@ describe('Scan Policy', () => {
   it('rejects excessive entry limits', () => {
     expect(() => {
       createScanPolicy({
-        maxEntries: 50_001
+        maxEntries: 100_000
+      })
+    }).not.toThrow()
+    expect(() => {
+      createScanPolicy({
+        maxEntries: 100_001
       })
     }).toThrow()
   })

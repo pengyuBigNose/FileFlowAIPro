@@ -10,7 +10,9 @@ import {
   PathGuard,
   DirectoryBrowser,
   ScanManager,
-  FileCatalogService
+  FileCatalogService,
+  SqliteCatalogStore,
+  createScanProfile
 } from '@fileflow/core'
 
 interface AppStorage {
@@ -23,11 +25,13 @@ interface AppStorage {
   catalogService: FileCatalogService
 }
 let storage: AppStorage | null = null
+let closingStorage: Promise<void> | null = null
 
 /**
  * 初始化当前应用的持久化服务。
  */
 export function initializeStorage(): AppStorage {
+  if (closingStorage) throw new Error('Application storage is closing')
   if (storage) {
     return storage
   }
@@ -39,7 +43,16 @@ export function initializeStorage(): AppStorage {
     const workspace = new WorkspaceManager(workspaceRepository)
     const protectedRoots = [realpathSync(app.getPath('userData'))]
     const pathGuard = new PathGuard(workspace, protectedRoots)
-    const scanManager = new ScanManager(pathGuard)
+    // Opt-in until the Windows/Electron latency and regression gates pass.
+    const catalogStore =
+      process.env.FILEFLOW_SQLITE_CATALOG === '1'
+        ? new SqliteCatalogStore(database, pathGuard)
+        : undefined
+    const profile = process.env.FILEFLOW_SCAN_PROFILE || 'standard'
+    if (profile !== 'quick' && profile !== 'standard' && profile !== 'large') {
+      throw new Error('Invalid FILEFLOW_SCAN_PROFILE')
+    }
+    const scanManager = new ScanManager(pathGuard, createScanProfile(profile), catalogStore)
     const catalogService = new FileCatalogService(scanManager, pathGuard)
     storage = {
       database,
@@ -70,12 +83,20 @@ export function getStorage(): AppStorage {
 /**
  * 应用退出时释放数据库连接。
  */
-export function closeStorage(): void {
-  if (!storage) {
-    return
-  }
-  storage.catalogService.clear() // 清除缓存索引
-  storage.scanManager.dispose() // 释放扫描管理器
-  storage.database.close() // 关闭数据库连接
+export function closeStorage(): Promise<void> {
+  if (closingStorage) return closingStorage
+  const current = storage
+  if (!current) return Promise.resolve()
   storage = null
+  const idle = current.scanManager.waitForIdle()
+  current.catalogService.clear()
+  current.scanManager.dispose()
+  closingStorage = (async () => {
+    try {
+      await idle
+    } finally {
+      current.database.close()
+    }
+  })()
+  return closingStorage
 }

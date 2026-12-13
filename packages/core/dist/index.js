@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.profileAsync = exports.runWithProfiler = exports.PerformanceProfiler = exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
+exports.createDiscoveryScopeKey = exports.compareDiscoverySnapshots = exports.SqliteCatalogStore = exports.SCAN_PROFILES = exports.createScanProfile = exports.profileAsync = exports.runWithProfiler = exports.PerformanceProfiler = exports.calculateFileStatistics = exports.FileCatalogService = exports.DEFAULT_SCAN_POLICY = exports.createScanPolicy = exports.createScanProgress = exports.ScanManager = exports.DirectoryScanner = exports.isHiddenName = exports.getFileExtension = exports.classifyFile = exports.DirectoryBrowser = exports.FileMetadataReader = exports.PathGuard = exports.DATABASE_SCHEMA_VERSION = exports.SettingsRepository = exports.DatabaseManager = exports.WorkspaceRepository = exports.WorkspaceManager = exports.toAppError = exports.CoreError = exports.getRuntimeInfo = void 0;
 var runtime_info_js_1 = require("./runtime/runtime_info.js");
 Object.defineProperty(exports, "getRuntimeInfo", { enumerable: true, get: function () { return runtime_info_js_1.getRuntimeInfo; } });
 var errors_js_1 = require("./errors.js");
@@ -49,4 +49,12 @@ Object.defineProperty(exports, "PerformanceProfiler", { enumerable: true, get: f
 Object.defineProperty(exports, "runWithProfiler", { enumerable: true, get: function () { return index_js_7.runWithProfiler; } });
 Object.defineProperty(exports, "profileAsync", { enumerable: true, get: function () { return index_js_7.profileAsync; } });
 __exportStar(require("./concurrency/index.js"), exports);
+var scan_policy_js_1 = require("./discovery/scan_policy.js");
+Object.defineProperty(exports, "createScanProfile", { enumerable: true, get: function () { return scan_policy_js_1.createScanProfile; } });
+Object.defineProperty(exports, "SCAN_PROFILES", { enumerable: true, get: function () { return scan_policy_js_1.SCAN_PROFILES; } });
+var sqlite_catalog_store_js_1 = require("./discovery/sqlite_catalog_store.js");
+Object.defineProperty(exports, "SqliteCatalogStore", { enumerable: true, get: function () { return sqlite_catalog_store_js_1.SqliteCatalogStore; } });
+var discovery_delta_js_1 = require("./discovery/discovery_delta.js");
+Object.defineProperty(exports, "compareDiscoverySnapshots", { enumerable: true, get: function () { return discovery_delta_js_1.compareDiscoverySnapshots; } });
+Object.defineProperty(exports, "createDiscoveryScopeKey", { enumerable: true, get: function () { return discovery_delta_js_1.createDiscoveryScopeKey; } });
 //# sourceMappingURL=index.js.map

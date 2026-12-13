@@ -11,7 +11,7 @@ import {
 import { ScanCoverageSchema } from './scan.js'
 
 export const MAX_CATALOG_PAGE_SIZE = 200
-export const MAX_CATALOG_ENTRIES = 50_000
+export const MAX_CATALOG_ENTRIES = 100_000
 
 /**
  * 精确字节数。

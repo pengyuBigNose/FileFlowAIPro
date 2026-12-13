@@ -14,6 +14,12 @@ import type { PathGuard } from '../security/path_guard.js'
 import type { DirectoryGrant } from '../security/permission_registry.js'
 import { DirectoryScanner, createScanProgress } from './directory_scanner.js'
 import type { ScanPolicy } from './scan_policy.js'
+import {
+  CatalogPublicationCleanupError,
+  type PublishedCatalog,
+  type SqliteCatalogStore
+} from './sqlite_catalog_store.js'
+import { runDiscoveryScope } from './request_scope.js'
 
 /**
  * 扫描任务的内部运行时状态。
@@ -24,6 +30,7 @@ interface ScanTask {
   controller: AbortController
   snapshot: ScanSnapshot
   entries: FileEntry[] | null
+  catalog: PublishedCatalog | null
   invalidated: boolean
   started: number
   done: Promise<void>
@@ -56,10 +63,12 @@ export class ScanManager {
   private task: ScanTask | null = null
 
   private disposed = false
+  private disposal: Promise<void> | null = null
 
   constructor(
     private readonly pathGuard: PathGuard,
-    policy: Partial<ScanPolicy> = {}
+    policy: Partial<ScanPolicy> = {},
+    private readonly catalogStore?: SqliteCatalogStore
   ) {
     this.scanner = new DirectoryScanner(pathGuard, policy)
   }
@@ -114,6 +123,7 @@ export class ScanManager {
       task.invalidated = true
 
       task.entries = null
+      task.catalog = null
 
       this.requestCancellation(task)
     }
@@ -177,6 +187,8 @@ export class ScanManager {
 
       entries: null,
 
+      catalog: null,
+
       invalidated: false,
 
       started: performance.now(),
@@ -239,41 +251,76 @@ export class ScanManager {
 
       this.pathGuard.assertAuthorization(task.grant)
 
-      // 最终授权检查与结果提交之间没有 await。
-      task.entries = result.entries
-
-      task.snapshot.progress = result.progress
-
-      task.snapshot.coverage = result.coverage
-
-      task.snapshot.status = 'completed'
-
-      task.snapshot.error = null
+      // Do not publish completed until the SQLite transaction has committed.
+      // The callback binds the view to this exact task and authorization cycle.
+      const assertCurrent = (): void => {
+        if (
+          this.disposed ||
+          this.task !== task ||
+          task.invalidated ||
+          task.controller.signal.aborted
+        ) {
+          throw new CoreError(ErrorCode.CANCELLED, 'Scan task was cancelled')
+        }
+      }
+      assertCurrent()
+      if (this.catalogStore) {
+        const snapshot: ScanSnapshot = {
+          ...task.snapshot,
+          status: 'completed',
+          coverage: result.coverage,
+          error: null,
+          finishedAt: new Date().toISOString(),
+          progress: {
+            ...result.progress,
+            currentDirectory: null,
+            elapsedMs: Math.max(0, Math.floor(performance.now() - task.started))
+          }
+        }
+        task.catalog = await this.catalogStore.publishAsync(
+          task.grant,
+          { snapshot, entries: result.entries },
+          assertCurrent,
+          async () => {
+            await runDiscoveryScope(this.pathGuard, task.grant, task.controller.signal, () =>
+              this.pathGuard.check(task.grant.workspaceId, '.', 'list-directory', task.grant)
+            )
+          }
+        )
+        task.snapshot = snapshot
+        // SQLite owns the committed metadata; no long-lived FileEntry array.
+      } else {
+        task.entries = result.entries
+        task.snapshot.progress = result.progress
+        task.snapshot.coverage = result.coverage
+        task.snapshot.status = 'completed'
+        task.snapshot.error = null
+      }
     } catch (error) {
       // 取消或失败的任务不发布部分文件列表。
       task.entries = null
-
+      task.catalog = null
       task.snapshot.coverage = null
-
       if (
-        task.invalidated ||
-        task.controller.signal.aborted ||
-        (error instanceof CoreError && error.code === ErrorCode.CANCELLED)
+        !(error instanceof CatalogPublicationCleanupError) &&
+        (task.invalidated ||
+          task.controller.signal.aborted ||
+          (error instanceof CoreError && error.code === ErrorCode.CANCELLED))
       ) {
         task.snapshot.status = 'cancelled'
-
         task.snapshot.error = null
       } else {
         task.snapshot.status = 'failed'
-
         task.snapshot.error = toAppError(error)
       }
     } finally {
       task.snapshot.progress.currentDirectory = null
-
-      task.snapshot.progress.elapsedMs = Math.max(0, Math.floor(performance.now() - task.started))
-
-      task.snapshot.finishedAt = new Date().toISOString()
+      // SQLite snapshot records the filesystem scan completion time; publication
+      // latency is separate from that scan measurement.
+      if (!task.catalog) {
+        task.snapshot.progress.elapsedMs = Math.max(0, Math.floor(performance.now() - task.started))
+      }
+      task.snapshot.finishedAt ??= new Date().toISOString()
     }
   }
 
@@ -291,17 +338,12 @@ export class ScanManager {
    */
   getCurrent(workspaceId: string): ScanSnapshot | null {
     this.assertAvailable()
-
     this.invalidateStale()
-
     const task = this.task
-
     if (!task || task.invalidated || task.snapshot.workspaceId !== workspaceId) {
       return null
     }
-
     this.pathGuard.assertAuthorization(task.grant)
-
     return this.copySnapshot(task)
   }
 
@@ -310,9 +352,7 @@ export class ScanManager {
    */
   cancel(taskId: string): ScanSnapshot {
     const task = this.requireTask(taskId)
-
     this.requestCancellation(task)
-
     return this.copySnapshot(task)
   }
 
@@ -324,16 +364,22 @@ export class ScanManager {
    */
   getResult(taskId: string): ScanResult {
     const task = this.requireTask(taskId)
-
-    if (task.snapshot.status !== 'completed' || task.entries === null) {
+    if (task.snapshot.status !== 'completed' || (task.entries === null && !task.catalog)) {
       throw new CoreError(ErrorCode.CONFLICT, 'Scan result is not available')
     }
-
     return {
       snapshot: this.copySnapshot(task),
-
-      entries: task.entries.map((entry) => ({ ...entry }))
+      entries: task.catalog ? task.catalog.readAll() : task.entries!.map((entry) => ({ ...entry }))
     }
+  }
+
+  /** Trusted Core only. Ordinary catalog queries must not materialize getResult(). */
+  getPublishedCatalog(taskId: string): PublishedCatalog | null {
+    const task = this.requireTask(taskId)
+    if (task.snapshot.status !== 'completed') {
+      throw new CoreError(ErrorCode.CONFLICT, 'Scan result is not available')
+    }
+    return task.catalog
   }
 
   /**
@@ -360,6 +406,8 @@ export class ScanManager {
 
     if (task) {
       await task.done
+    } else if (this.disposal) {
+      await this.disposal
     }
   }
 
@@ -376,9 +424,11 @@ export class ScanManager {
     const task = this.task
 
     if (task) {
+      this.disposal = task.done
       task.invalidated = true
 
       task.entries = null
+      task.catalog = null
 
       this.requestCancellation(task)
     }

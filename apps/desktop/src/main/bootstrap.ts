@@ -26,9 +26,21 @@ export async function bootstrap(): Promise<void> {
   })
   await app.whenReady()
   app.setAppUserModelId('com.fileflow.ai') // 设置 Windows 平台的 AppUserModelId，确保通知和任务栏图标正常工作。
-  app.once('will-quit', (): void => {
-    // 应用退出时释放数据库连接
-    closeStorage() // 关闭数据库连接
+  let quitting = false
+  let quitReady = false
+  app.on('before-quit', (event): void => {
+    if (quitReady) return
+    event.preventDefault()
+    if (quitting) return
+    quitting = true
+    void closeStorage()
+      .catch((error: unknown) => {
+        console.error('[FileFlow] Storage shutdown failed', error)
+      })
+      .finally(() => {
+        quitReady = true
+        app.quit()
+      })
   })
   try {
     const storage = initializeStorage() // 初始化数据库连接
@@ -38,7 +50,9 @@ export async function bootstrap(): Promise<void> {
   } catch (error) {
     // 初始化失败，显示错误提示并退出应用
     console.error('[FileFlow] Application initialization failed', error)
-    closeStorage()
+    await closeStorage().catch((closeError: unknown) => {
+      console.error('[FileFlow] Storage shutdown failed', closeError)
+    })
     dialog.showErrorBox(
       'FileFlow AI',
       'Failed to initialize application storage. ' + 'Please check the application data and logs.'
@@ -48,7 +62,7 @@ export async function bootstrap(): Promise<void> {
   }
 
   app.on('activate', (): void => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!quitting && BrowserWindow.getAllWindows().length === 0) {
       createMainWindow()
     }
   })

@@ -14,6 +14,9 @@ import { CoreError } from '../errors.js'
 import type { PathGuard } from '../security/path_guard.js'
 import type { ScanManager } from './scan_manager.js'
 import { FileCatalog } from './file_catalog.js'
+import type { PublishedCatalog } from './sqlite_catalog_store.js'
+
+type ReadyCatalog = FileCatalog | PublishedCatalog
 
 /**
  * 文件目录索引服务。
@@ -22,7 +25,7 @@ import { FileCatalog } from './file_catalog.js'
  * 不直接长期持有 FileCatalog。
  */
 export class FileCatalogService {
-  private catalog: FileCatalog | null = null
+  private catalog: ReadyCatalog | null = null
   constructor(
     private readonly scanManager: ScanManager,
     private readonly pathGuard: PathGuard
@@ -59,11 +62,7 @@ export class FileCatalogService {
    *
    * 每次读取之前重新检查扫描任务及授权状态。
    */
-  private getReadyCatalog(
-    workspaceId: string,
-
-    expectedTaskId?: string
-  ): FileCatalog | null {
+  private getReadyCatalog(workspaceId: string, expectedTaskId?: string): ReadyCatalog | null {
     this.invalidateStale()
 
     // 未授权的 Workspace 不允许查询文件数据。
@@ -85,9 +84,9 @@ export class FileCatalogService {
       return this.catalog
     }
 
-    const result = this.scanManager.getResult(current.taskId)
-
-    const catalog = new FileCatalog(result)
+    const catalog =
+      this.scanManager.getPublishedCatalog(current.taskId) ??
+      new FileCatalog(this.scanManager.getResult(current.taskId))
 
     // 整个索引构建过程为同步操作，
     // 不跨越异步授权切换边界。

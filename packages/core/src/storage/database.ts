@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
 import { runMigrations } from './migrations.js'
@@ -8,15 +8,25 @@ import { runMigrations } from './migrations.js'
  * FileFlow SQLite 数据库管理器。
  */
 export class DatabaseManager {
-  readonly connection: DatabaseSync
+  private readonly db: DatabaseSync
+  private poisoned = false
+  get connection(): DatabaseSync {
+    if (this.closed || this.poisoned) {
+      throw new Error('Database is closed or unusable')
+    }
+    return this.db
+  }
   private closed = false
+  readonly filePath: string
+
   constructor(filePath: string) {
+    this.filePath = filePath === ':memory:' ? filePath : resolve(filePath)
     if (filePath !== ':memory:') {
       mkdirSync(dirname(filePath), {
         recursive: true
       })
     }
-    this.connection = new DatabaseSync(filePath)
+    this.db = new DatabaseSync(filePath)
     try {
       this.configure()
       runMigrations(this.connection)
@@ -56,7 +66,12 @@ export class DatabaseManager {
       this.connection.exec('COMMIT')
       return result
     } catch (error) {
-      this.connection.exec('ROLLBACK')
+      try {
+        this.db.exec('ROLLBACK')
+      } catch (rollback) {
+        this.poisoned = true
+        throw new AggregateError([error, rollback], 'Database transaction and rollback failed')
+      }
       throw error
     }
   }
@@ -68,7 +83,7 @@ export class DatabaseManager {
     if (this.closed) {
       return
     }
-    this.connection.close()
+    this.db.close()
     this.closed = true
   }
 }
