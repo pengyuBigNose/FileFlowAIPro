@@ -6,8 +6,8 @@ import zhCN from 'antd/locale/zh_CN'
 import enUS from 'antd/locale/en_US'
 
 import { useTranslation } from 'react-i18next'
-
 import { useThemeMode } from '../shared/hooks/useThemeMode'
+import { getCssTokens, getDesignPalette } from '../shared/design/theme'
 
 export function AppProviders({ children }: PropsWithChildren): ReactElement {
   const { i18n } = useTranslation()
@@ -15,20 +15,14 @@ export function AppProviders({ children }: PropsWithChildren): ReactElement {
   const isDark = themeMode === 'dark'
   const locale = i18n.resolvedLanguage === 'zh-CN' ? zhCN : enUS
 
-  const colors = {
-    primary: isDark ? '#6695ff' : '#2563eb',
-    background: isDark ? '#141414' : '#f5f7fa',
-    surface: isDark ? '#1f1f1f' : '#ffffff',
-    border: isDark ? '#303030' : '#e5e7eb',
-    text: isDark ? '#e8e8e8' : '#172033',
-    textSecondary: isDark ? '#a6a6a6' : '#64748b',
-    hover: isDark ? '#252b36' : '#f0f5ff',
-    selected: isDark ? '#253858' : '#e8f1ff'
-  }
+  const colors = getDesignPalette(themeMode)
 
   useLayoutEffect((): void => {
     document.documentElement.dataset.theme = themeMode
     document.documentElement.style.colorScheme = themeMode
+    for (const [key, value] of Object.entries(getCssTokens(themeMode))) {
+      document.documentElement.style.setProperty(key, value)
+    }
   }, [themeMode])
 
   return (
@@ -44,7 +38,11 @@ export function AppProviders({ children }: PropsWithChildren): ReactElement {
           colorBorder: colors.border,
           colorText: colors.text,
           colorTextSecondary: colors.textSecondary,
-          borderRadius: 8,
+          colorTextLightSolid: isDark ? colors.background : colors.surface,
+          colorSuccess: colors.success,
+          colorWarning: colors.warning,
+          colorError: colors.error,
+          borderRadius: 10,
           fontFamily: "'Segoe UI', 'Microsoft YaHei', sans-serif"
         },
 
