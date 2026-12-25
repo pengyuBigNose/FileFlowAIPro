@@ -4,8 +4,10 @@ import { useCallback, useState, type ReactElement } from 'react'
 import { Alert, Breadcrumb, Button, Card, Checkbox, Space, Typography } from 'antd'
 import { FolderOutlined, SearchOutlined, ReloadOutlined, ArrowUpOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
-import type { DirectoryListing, Result } from '@fileflow/protocol'
+import type { DirectoryListing, Result, CatalogSummary } from '@fileflow/protocol'
 
+import type { CatalogIntent } from '../../../shared/design/analysis_model'
+import { resolveCatalogIntent } from '../../../shared/design/analysis_model'
 import { listDirectory } from '../../../shared/api/discovery'
 import { useDiscoveryStore } from '../store'
 import { useDiscoveryRequest } from '../hooks/useDiscoveryRequest'
@@ -23,14 +25,21 @@ interface FileExplorerProps {
   workspaceId: string
 
   workspaceName: string
+  initialIntent?: CatalogIntent | null
+  summary: CatalogSummary | null
 }
 
-export function FileExplorer({ workspaceId, workspaceName }: FileExplorerProps): ReactElement {
+export function FileExplorer({
+  workspaceId,
+  workspaceName,
+  summary,
+  initialIntent = null
+}: FileExplorerProps): ReactElement {
   const { t } = useTranslation(['files', 'common', 'errors'])
 
-  const summary = useDiscoveryStore((state) => state.summary)
-
-  const [mode, setMode] = useState<ExplorerMode>('browse')
+  const scope = useDiscoveryStore((state) => state.scope)
+  const intent = scope ? resolveCatalogIntent(initialIntent, scope.generation, summary) : null
+  const [mode, setMode] = useState<ExplorerMode>(intent ? 'catalog' : 'browse')
 
   const [relativePath, setRelativePath] = useState('.')
 
@@ -132,6 +141,8 @@ export function FileExplorer({ workspaceId, workspaceName }: FileExplorerProps):
               <Space wrap>
                 <Button
                   icon={<ArrowUpOutlined />}
+                  aria-label={t('parentDirectory')}
+                  title={t('parentDirectory')}
                   disabled={relativePath === '.'}
                   onClick={openParent}
                 />
@@ -269,7 +280,12 @@ export function FileExplorer({ workspaceId, workspaceName }: FileExplorerProps):
             </div>
           </>
         ) : (
-          <CatalogPanel summary={summary} onOpenDirectory={openDirectory} />
+          <CatalogPanel
+            summary={summary}
+            generation={scope?.generation}
+            initialIntent={intent}
+            onOpenDirectory={openDirectory}
+          />
         )}
       </div>
     </Card>

@@ -2,7 +2,6 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { getDesignPalette, getCssTokens } from '../../apps/desktop/src/renderer/src/shared/design/theme.ts'
-import { getShellCopy } from '../../apps/desktop/src/renderer/src/shared/design/shell_copy.ts'
 import { selectDashboardSummary } from '../../apps/desktop/src/renderer/src/shared/design/dashboard_model.ts'
 
 const scope = { workspaceId: 'workspace-a', generation: 1 }
@@ -42,13 +41,18 @@ test('FF07: valid partial is visible without changing its coverage', () => {
   assert.equal(pick({ scan: { ...scan, coverage: 'partial' }, summary: partial }), partial)
   assert.equal(pick({ summary: partial }), null)
 })
-test('FF08: local bilingual copy has identical keys and nonempty translations', () => {
-  const en = getShellCopy('en-US')
-  const zh = getShellCopy('zh-CN')
+test('FF08: shared bilingual resources have identical keys and nonempty labels', () => {
+  const read = (locale) => JSON.parse(readFileSync(new URL(`../../packages/i18n/src/locales/${locale}.json`, import.meta.url), 'utf8'))
+  const en = read('en-US'), zh = read('zh-CN')
   assert.deepEqual(Object.keys(en).sort(), Object.keys(zh).sort())
-  for (const copy of [en, zh]) for (const text of Object.values(copy)) assert.ok(text.trim())
-  assert.equal(getShellCopy(undefined), en)
-  assert.equal(getShellCopy('zh-Hans'), zh)
+  for (const ns of Object.keys(en)) {
+    assert.deepEqual(Object.keys(en[ns]).sort(), Object.keys(zh[ns]).sort(), ns)
+    for (const key of Object.keys(en[ns])) for (const labels of [en, zh]) {
+      assert.equal(typeof labels[ns][key], 'string')
+      assert.ok(labels[ns][key].trim() && labels[ns][key] !== `${ns}:${key}`, `${ns}:${key}`)
+    }
+  }
+  for (const key of ['expand', 'collapse', 'workspaceGroup', 'toolsGroup', 'settingsGroup']) assert.ok(en.navigation[key] && zh.navigation[key])
 })
 test('FF09: static CSS fallbacks match both runtime palettes', () => {
   const css = readFileSync(new URL('../../apps/desktop/src/renderer/src/styles/global.css', import.meta.url), 'utf8')

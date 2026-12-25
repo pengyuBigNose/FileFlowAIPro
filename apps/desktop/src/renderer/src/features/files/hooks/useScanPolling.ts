@@ -1,27 +1,41 @@
 import { useEffect } from 'react'
-
 import { useDiscoveryStore } from '../store'
+import { scanPollDelay } from '../catalog_view_model'
 
-const POLL_INTERVAL_MS = 500
-
+/** Poll after the previous request finishes, rather than queueing overlapping intervals. */
 export function useScanPolling(): void {
-  const scope = useDiscoveryStore((state) => state.scope)
-
-  const refreshScan = useDiscoveryStore((state) => state.refreshScan)
+  const workspaceId = useDiscoveryStore((state) => state.scope?.workspaceId)
+  const generation = useDiscoveryStore((state) => state.scope?.generation)
 
   useEffect(() => {
-    if (!scope) {
-      return
+    if (workspaceId === undefined || generation === undefined) return
+    let active = true
+    let timer: number | undefined
+    function isCurrent(): boolean {
+      const scope = useDiscoveryStore.getState().scope
+      return (
+        active &&
+        scope !== null &&
+        scope.workspaceId === workspaceId &&
+        scope.generation === generation
+      )
     }
-
-    void refreshScan()
-
-    const timer = window.setInterval(() => {
-      void refreshScan()
-    }, POLL_INTERVAL_MS)
-
-    return (): void => {
-      window.clearInterval(timer)
+    async function poll(): Promise<void> {
+      if (!isCurrent()) return
+      try {
+        await useDiscoveryStore.getState().refreshScan()
+      } finally {
+        if (isCurrent()) {
+          timer = window.setTimeout(() => {
+            void poll()
+          }, scanPollDelay(useDiscoveryStore.getState().scan?.status))
+        }
+      }
     }
-  }, [scope, refreshScan])
+    void poll()
+    return () => {
+      active = false
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [workspaceId, generation])
 }

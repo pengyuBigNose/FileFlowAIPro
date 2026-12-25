@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next'
 import { navigation, type PageId } from '../app/navigation'
 import { useAppStore } from '../app/store'
 import { useThemeMode } from '../shared/hooks/useThemeMode'
-import { getShellCopy } from '../shared/design/shell_copy'
 
 const icons = {
   dashboard: <DashboardOutlined />,
@@ -30,8 +29,7 @@ export function Sidebar(): ReactElement {
   const collapsed = useAppStore((s) => s.sidebarCollapsed)
   const navigate = useAppStore((s) => s.navigate)
   const themeMode = useThemeMode()
-  const { t, i18n } = useTranslation('navigation')
-  const copy = getShellCopy(i18n.resolvedLanguage)
+  const { t } = useTranslation('navigation')
 
   const item = (key: PageId): { key: PageId; label: string; icon: ReactElement } => ({
     key,
@@ -41,13 +39,17 @@ export function Sidebar(): ReactElement {
   const menuItems: MenuProps['items'] = collapsed
     ? navigation.map(({ key }) => item(key))
     : [
-        { type: 'group', label: copy.workspaceGroup, children: [item('dashboard'), item('files')] },
         {
           type: 'group',
-          label: copy.toolsGroup,
+          label: t('workspaceGroup'),
+          children: [item('dashboard'), item('files')]
+        },
+        {
+          type: 'group',
+          label: t('toolsGroup'),
           children: [item('duplicates'), item('automation'), item('history')]
         },
-        { type: 'group', label: copy.settingsGroup, children: [item('settings')] }
+        { type: 'group', label: t('settingsGroup'), children: [item('settings')] }
       ]
 
   return (
@@ -64,7 +66,7 @@ export function Sidebar(): ReactElement {
         </span>
         {!collapsed && <span className="ff-brand-name">FileFlow AI</span>}
       </div>
-      <nav className="ff-navigation" aria-label={copy.navigation}>
+      <nav className="ff-navigation" aria-label={t('navigation')}>
         <Menu
           mode="inline"
           inlineCollapsed={collapsed}
@@ -74,9 +76,9 @@ export function Sidebar(): ReactElement {
           theme={themeMode}
         />
       </nav>
-      <div className="sidebar-footer" title={copy.local}>
+      <div className="sidebar-footer" title={t('local')}>
         <SafetyCertificateOutlined aria-hidden="true" />
-        {!collapsed && <span>{copy.local}</span>}
+        {!collapsed && <span>{t('local')}</span>}
       </div>
     </Layout.Sider>
   )

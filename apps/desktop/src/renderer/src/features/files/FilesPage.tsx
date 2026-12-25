@@ -2,6 +2,9 @@ import { type ReactElement } from 'react'
 import { Card, Empty, Typography } from 'antd'
 import { useTranslation } from 'react-i18next'
 
+import { useAppStore } from '../../app/store'
+import { resolveCatalogIntent } from '../../shared/design/analysis_model'
+import { selectDashboardSummary } from '../../shared/design/dashboard_model'
 import { useWorkspaceStore } from '../workspace/store'
 import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 import { useDiscoveryStore } from './store'
@@ -13,8 +16,28 @@ export function FilesPage(): ReactElement {
   const snapshot = useWorkspaceStore((state) => state.snapshot)
   const scope = useDiscoveryStore((state) => state.scope)
   const workspace = snapshot.workspace
+  const busy = useWorkspaceStore((state) => state.busy)
+  const scan = useDiscoveryStore((state) => state.scan)
+  const discoveryBusy = useDiscoveryStore((state) => state.busy)
+  const rawSummary = useDiscoveryStore((state) => state.summary)
+  const pendingIntent = useAppStore((state) => state.catalogIntent)
+  const summary = selectDashboardSummary(
+    snapshot.status,
+    workspace?.id ?? null,
+    busy,
+    scope,
+    scan,
+    discoveryBusy === 'start' ? null : rawSummary
+  )
+  const intent = scope ? resolveCatalogIntent(pendingIntent, scope.generation, summary) : null
+  const canBrowse =
+    snapshot.status === 'authorized' &&
+    busy !== 'select' &&
+    busy !== 'close' &&
+    scope &&
+    workspace &&
+    scope.workspaceId === workspace.id
 
-  // return <PlaceholderPage title="我的文件" description="尚未选择工作目录" />
   return (
     <div className="page">
       <div className="page-heading">
@@ -25,11 +48,19 @@ export function FilesPage(): ReactElement {
 
       <WorkspaceCard />
 
-      {scope && workspace && scope.workspaceId === workspace.id ? (
+      {canBrowse && scope && workspace ? (
         <div key={scope.generation} className="ff-explorer-stack">
-          <ScanPanel />
+          <ScanPanel
+            scan={scan?.workspaceId === scope.workspaceId ? scan : null}
+            summary={summary}
+          />
 
-          <FileExplorer workspaceId={workspace.id} workspaceName={workspace.name} />
+          <FileExplorer
+            workspaceId={workspace.id}
+            workspaceName={workspace.name}
+            summary={summary}
+            initialIntent={intent}
+          />
         </div>
       ) : (
         <Card title={t('list')}>

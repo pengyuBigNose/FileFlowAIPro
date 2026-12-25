@@ -14,7 +14,6 @@ import { useRuntimeInfo } from '../shared/hooks/useRuntimeInfo'
 import { LanguageSwitcher } from '../shared/components/LanguageSwitcher'
 import { useWorkspaceStore } from '../features/workspace/store'
 import { useSettingsStore } from '../features/settings/store'
-import { getShellCopy } from '../shared/design/shell_copy'
 
 export function Header(): ReactElement {
   const activePage = useAppStore((s) => s.activePage)
@@ -22,8 +21,7 @@ export function Header(): ReactElement {
   const toggleSidebar = useAppStore((s) => s.toggleSidebar)
   const navigate = useAppStore((s) => s.navigate)
   const { state } = useRuntimeInfo()
-  const { t, i18n } = useTranslation(['navigation', 'runtime', 'workspace', 'settings'])
-  const copy = getShellCopy(i18n.resolvedLanguage)
+  const { t } = useTranslation(['navigation', 'runtime', 'workspace', 'settings'])
   const workspace = useWorkspaceStore((s) => s.snapshot)
   const workspaceBusy = useWorkspaceStore((s) => s.busy)
   const preferences = useSettingsStore((s) => s.snapshot.preferences)
@@ -32,7 +30,7 @@ export function Header(): ReactElement {
   const save = useSettingsStore((s) => s.save)
   const switching = workspaceBusy === 'select' || workspaceBusy === 'close'
   const workspaceLabel = switching
-    ? copy.workspaceSwitching
+    ? t('workspace:workspaceSwitching')
     : (workspace.workspace?.name ?? t('workspace:empty'))
 
   return (
@@ -40,9 +38,9 @@ export function Header(): ReactElement {
       <div className="ff-header-context">
         <Button
           type="text"
-          aria-label={collapsed ? copy.expand : copy.collapse}
+          aria-label={collapsed ? t('navigation:expand') : t('navigation:collapse')}
           aria-expanded={!collapsed}
-          title={collapsed ? copy.expand : copy.collapse}
+          title={collapsed ? t('navigation:expand') : t('navigation:collapse')}
           icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
           onClick={toggleSidebar}
         />
@@ -54,7 +52,7 @@ export function Header(): ReactElement {
           type="text"
           className="ff-header-workspace"
           title={workspaceLabel}
-          aria-label={`${copy.openFiles}: ${workspaceLabel}`}
+          aria-label={`${t('navigation:openFiles')}: ${workspaceLabel}`}
           icon={<FolderOutlined />}
           onClick={() => navigate('files')}
         >
@@ -84,8 +82,8 @@ export function Header(): ReactElement {
           <Button
             type="text"
             icon={<BgColorsOutlined />}
-            aria-label={copy.appearance}
-            title={copy.appearance}
+            aria-label={t('settings:appearance')}
+            title={t('settings:appearance')}
             disabled={settingsBusy}
           />
         </Dropdown>
@@ -94,8 +92,8 @@ export function Header(): ReactElement {
             type="text"
             danger
             icon={<WarningOutlined />}
-            title={copy.settingsFailed}
-            aria-label={copy.settingsFailed}
+            title={t('settings:settingsFailed')}
+            aria-label={t('settings:settingsFailed')}
             onClick={() => navigate('settings')}
           />
         )}

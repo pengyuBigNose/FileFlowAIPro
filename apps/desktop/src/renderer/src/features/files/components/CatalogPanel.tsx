@@ -1,35 +1,40 @@
-/**
- * 该组件使用 Sprint 05.4 的 FileCatalogService，不需要自己在 React 中建立文件索引。
-
-支持：
-- 文件名称与相对路径搜索。
-- 文件类别筛选。
-- 扩展名筛选。
-- 文件大小范围筛选。
-- 名称、大小、路径与修改时间排序。
-- 升序、降序及目录优先。
-- Core 分页。
- */
-
-import { useCallback, useState, type ReactElement } from 'react'
-import { Alert, Button, Checkbox, Empty, Input, InputNumber, Select, Space, Typography } from 'antd'
+import { useEffect, useState, type ReactElement } from 'react'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Empty,
+  Input,
+  InputNumber,
+  Pagination,
+  Select,
+  Space,
+  Typography
+} from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useTranslation } from 'react-i18next'
 import type {
-  CatalogPage,
   CatalogSummary,
   CatalogSortField,
   CatalogSortDirection,
-  FileCategory,
-  Result
+  FileCategory
 } from '@fileflow/protocol'
 
-import { queryCatalog } from '../../../shared/api/discovery'
-import { useDiscoveryRequest } from '../hooks/useDiscoveryRequest'
+import { initialCatalogFilters, type CatalogIntent } from '../../../shared/design/analysis_model'
+import {
+  buildCatalogRequest,
+  changeFilters,
+  changePage,
+  defaultCatalogFilters,
+  validExtension,
+  validSizeRange,
+  CATALOG_PAGE_SIZES,
+  SEARCH_DEBOUNCE_MS,
+  type CatalogFilters
+} from '../catalog_view_model'
+import { useCatalogPage } from '../hooks/useCatalogPage'
 import { FileTable } from './FileTable'
 import { FileDetails } from './FileDetails'
-
-const PAGE_SIZE = 100
 
 const CATEGORIES: FileCategory[] = [
   'directory',
@@ -48,279 +53,248 @@ const CATEGORIES: FileCategory[] = [
 
 interface CatalogPanelProps {
   summary: CatalogSummary | null
+  generation: number | undefined
+  initialIntent?: CatalogIntent | null
   onOpenDirectory: (path: string) => void
 }
 
-export function CatalogPanel({ summary, onOpenDirectory }: CatalogPanelProps): ReactElement {
-  if (!summary) {
-    return <EmptyCatalog />
-  }
-  // 扫描版本变化时重新创建查询界面。
-  return (
-    <CatalogQueryView key={summary.taskId} summary={summary} onOpenDirectory={onOpenDirectory} />
-  )
-}
-
-function EmptyCatalog(): ReactElement {
+export function CatalogPanel({
+  summary,
+  generation,
+  initialIntent = null,
+  onOpenDirectory
+}: CatalogPanelProps): ReactElement {
   const { t } = useTranslation('files')
-  return <Empty description={t('noCatalog')} />
+  if (!summary || generation === undefined) return <Empty description={t('noCatalog')} />
+  return (
+    <CatalogQueryView
+      key={`${generation}:${summary.taskId}`}
+      summary={summary}
+      generation={generation}
+      initialIntent={initialIntent}
+      onOpenDirectory={onOpenDirectory}
+    />
+  )
 }
 
 function CatalogQueryView({
   summary,
+  generation,
+  initialIntent,
   onOpenDirectory
 }: {
   summary: CatalogSummary
+  generation: number
+  initialIntent: CatalogIntent | null
   onOpenDirectory: (path: string) => void
 }): ReactElement {
   const { t } = useTranslation(['files', 'common', 'errors'])
-  const [search, setSearch] = useState('')
-  const [extension, setExtension] = useState('')
-  const [category, setCategory] = useState<FileCategory | 'all'>('all')
-  const [minSize, setMinSize] = useState<number | null>(null)
-  const [maxSize, setMaxSize] = useState<number | null>(null)
-  const [sortBy, setSortBy] = useState<CatalogSortField>('name')
-  const [sortDirection, setSortDirection] = useState<CatalogSortDirection>('asc')
-  const [directoriesFirst, setDirectoriesFirst] = useState(true)
-  const [offset, setOffset] = useState(0)
+  const [filters, setFilters] = useState<CatalogFilters>(() => ({
+    ...defaultCatalogFilters(),
+    ...initialCatalogFilters(initialIntent)
+  }))
   const [revision, setRevision] = useState(0)
   const [selectedPath, setSelectedPath] = useState<string | null>(null)
-  const invalidSizeRange = minSize !== null && maxSize !== null && minSize > maxSize
+  const textKey = JSON.stringify([filters.search, filters.extension])
+  const [committedText, setCommittedText] = useState(textKey)
+  const pending = textKey !== committedText
+  useEffect(() => {
+    if (textKey === committedText) return
+    const timer = window.setTimeout(() => setCommittedText(textKey), SEARCH_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [textKey, committedText])
 
-  function resetPage(): void {
-    setOffset(0)
+  function update(update: Partial<CatalogFilters>): void {
+    setFilters((previous) => changeFilters(previous, update))
+    setRevision((previous) => previous + 1)
     setSelectedPath(null)
   }
-
-  const request = useCallback((): Promise<Result<CatalogPage>> => {
-    // revision 用于主动刷新请求，即使查询参数没有变化，
-    // 也需要重新创建回调，触发 useDiscoveryRequest。
-    void revision
-
-    return queryCatalog({
-      workspaceId: summary.workspaceId,
-      taskId: summary.taskId,
-      search,
-      extension: extension || undefined,
-      category: category === 'all' ? undefined : category,
-      minSize: minSize ?? undefined,
-      maxSize: maxSize ?? undefined,
-      sortBy,
-      sortDirection,
-      directoriesFirst,
-      offset,
-      limit: PAGE_SIZE
-    })
-  }, [
-    summary.workspaceId,
-    summary.taskId,
-    search,
-    extension,
-    category,
-    minSize,
-    maxSize,
-    sortBy,
-    sortDirection,
-    directoriesFirst,
-    offset,
-    revision
-  ])
-
-  const { loading, result } = useDiscoveryRequest(invalidSizeRange ? null : request)
+  function submitText(updateText: Pick<Partial<CatalogFilters>, 'search' | 'extension'>): void {
+    update(updateText)
+    setCommittedText(
+      JSON.stringify([
+        updateText.search ?? filters.search,
+        updateText.extension ?? filters.extension
+      ])
+    )
+  }
+  function reset(): void {
+    const next = defaultCatalogFilters()
+    setFilters(next)
+    setCommittedText(JSON.stringify([next.search, next.extension]))
+    setRevision((previous) => previous + 1)
+    setSelectedPath(null)
+  }
+  const invalidSize = !validSizeRange(filters.minSize, filters.maxSize)
+  const invalidExtension = !validExtension(filters.extension)
+  const request =
+    pending || invalidSize || invalidExtension
+      ? null
+      : buildCatalogRequest(summary, generation, filters, revision)
+  const { loading, result } = useCatalogPage(request)
   const page = result?.success ? result.data : null
   const selected = page?.entries.find((entry) => entry.relativePath === selectedPath)
 
   return (
     <div className="ff-explorer-stack">
       <Alert type="info" showIcon message={t('snapshotNotice')} />
-
       {summary.coverage === 'partial' && (
         <Alert type="warning" showIcon message={t('partialWarning')} />
       )}
-
-      <Space wrap>
-        <Input.Search
-          allowClear
-          maxLength={256}
-          placeholder={t('searchPlaceholder')}
-          style={{ width: 260 }}
-          onSearch={(value): void => {
-            setSearch(value)
-            resetPage()
-          }}
-        />
-
-        <Select<FileCategory | 'all'>
-          value={category}
-          style={{ width: 160 }}
-          options={[
-            {
-              label: t('allCategories'),
-              value: 'all'
-            },
-
-            ...CATEGORIES.map((value) => ({
-              label: t(`category_${value}`),
-              value
-            }))
-          ]}
-          onChange={(value): void => {
-            setCategory(value)
-
-            resetPage()
-          }}
-        />
-
-        <Input.Search
-          allowClear
-          maxLength={255}
-          placeholder={t('extensionPlaceholder')}
-          style={{ width: 200 }}
-          onSearch={(value): void => {
-            setExtension(value.trim())
-
-            resetPage()
-          }}
-        />
-
-        <Button
-          icon={<ReloadOutlined />}
-          onClick={(): void => {
-            setRevision((value) => value + 1)
-            resetPage()
-          }}
-        >
-          {t('common:refresh')}
-        </Button>
-      </Space>
-
-      <Space wrap>
-        <Typography.Text>{t('sortBy')}</Typography.Text>
-
-        <Select<CatalogSortField>
-          value={sortBy}
-          style={{ width: 150 }}
-          options={[
-            { label: t('name'), value: 'name' },
-            { label: t('path'), value: 'relativePath' },
-            { label: t('size'), value: 'size' },
-            { label: t('modifiedAt'), value: 'modifiedAt' }
-          ]}
-          onChange={(value): void => {
-            setSortBy(value)
-
-            resetPage()
-          }}
-        />
-
-        <Select<CatalogSortDirection>
-          value={sortDirection}
-          options={[
-            { label: t('ascending'), value: 'asc' },
-            { label: t('descending'), value: 'desc' }
-          ]}
-          onChange={(value): void => {
-            setSortDirection(value)
-
-            resetPage()
-          }}
-        />
-
-        <Checkbox
-          checked={directoriesFirst}
-          onChange={(event): void => {
-            setDirectoriesFirst(event.target.checked)
-
-            resetPage()
-          }}
-        >
-          {t('directoriesFirst')}
-        </Checkbox>
-      </Space>
-
-      <Space wrap>
-        <InputNumber<number>
-          value={minSize}
-          min={0}
-          max={Number.MAX_SAFE_INTEGER}
-          precision={0}
-          placeholder={t('minSize')}
-          style={{ width: 160 }}
-          onChange={(value): void => {
-            setMinSize(value)
-
-            resetPage()
-          }}
-        />
-
-        <InputNumber<number>
-          value={maxSize}
-          min={0}
-          max={Number.MAX_SAFE_INTEGER}
-          precision={0}
-          placeholder={t('maxSize')}
-          style={{ width: 160 }}
-          onChange={(value): void => {
-            setMaxSize(value)
-
-            resetPage()
-          }}
-        />
-      </Space>
-
-      {invalidSizeRange && <Alert type="warning" showIcon message={t('invalidSizeRange')} />}
-
+      <section className="ff-catalog-controls" aria-label={t('catalogFilters')}>
+        <div className="ff-catalog-filter-grid">
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('searchPlaceholder')}</Typography.Text>
+            <Input.Search
+              aria-label={t('searchPlaceholder')}
+              value={filters.search}
+              allowClear
+              maxLength={256}
+              placeholder={t('searchPlaceholder')}
+              onChange={(event) => update({ search: event.target.value })}
+              onSearch={(value) => submitText({ search: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('category')}</Typography.Text>
+            <Select<FileCategory | 'all' | 'files'>
+              value={filters.category}
+              aria-label={t('category')}
+              options={[
+                { label: t('allCategories'), value: 'all' },
+                { label: t('files:allFiles'), value: 'files' },
+                ...CATEGORIES.map((value) => ({ label: t(`category_${value}`), value }))
+              ]}
+              onChange={(value) => update({ category: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('extension')}</Typography.Text>
+            <Input.Search
+              aria-label={t('extension')}
+              value={filters.extension}
+              allowClear
+              maxLength={255}
+              status={invalidExtension ? 'error' : undefined}
+              placeholder={t('extensionPlaceholder')}
+              onChange={(event) => update({ extension: event.target.value })}
+              onSearch={(value) => submitText({ extension: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('sortBy')}</Typography.Text>
+            <Select<CatalogSortField>
+              aria-label={t('sortBy')}
+              value={filters.sortBy}
+              options={[
+                { label: t('name'), value: 'name' },
+                { label: t('path'), value: 'relativePath' },
+                { label: t('size'), value: 'size' },
+                { label: t('modifiedAt'), value: 'modifiedAt' }
+              ]}
+              onChange={(value) => update({ sortBy: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('sortDirection')}</Typography.Text>
+            <Select<CatalogSortDirection>
+              aria-label={t('sortDirection')}
+              value={filters.sortDirection}
+              options={[
+                { label: t('ascending'), value: 'asc' },
+                { label: t('descending'), value: 'desc' }
+              ]}
+              onChange={(value) => update({ sortDirection: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('minSize')}</Typography.Text>
+            <InputNumber<number>
+              aria-label={t('minSize')}
+              value={filters.minSize}
+              min={0}
+              max={Number.MAX_SAFE_INTEGER}
+              precision={0}
+              status={invalidSize ? 'error' : undefined}
+              onChange={(value) => update({ minSize: value })}
+            />
+          </div>
+          <div className="ff-catalog-field">
+            <Typography.Text type="secondary">{t('maxSize')}</Typography.Text>
+            <InputNumber<number>
+              aria-label={t('maxSize')}
+              value={filters.maxSize}
+              min={0}
+              max={Number.MAX_SAFE_INTEGER}
+              precision={0}
+              status={invalidSize ? 'error' : undefined}
+              onChange={(value) => update({ maxSize: value })}
+            />
+          </div>
+        </div>
+        <Space wrap>
+          <Checkbox
+            checked={filters.directoriesFirst}
+            onChange={(event) => update({ directoriesFirst: event.target.checked })}
+          >
+            {t('directoriesFirst')}
+          </Checkbox>
+          <Button onClick={reset}>{t('resetFilters')}</Button>
+          <Button
+            icon={<ReloadOutlined />}
+            disabled={pending || invalidSize || invalidExtension}
+            onClick={() => {
+              setRevision((value) => value + 1)
+              setSelectedPath(null)
+            }}
+          >
+            {t('common:refresh')}
+          </Button>
+        </Space>
+      </section>
+      {invalidSize && <Alert type="warning" showIcon message={t('invalidSizeRange')} />}
+      {invalidExtension && <Alert type="warning" showIcon message={t('invalidExtension')} />}
       {result && !result.success && (
-        <Alert type="error" showIcon message={t(`errors:${result.error.code}`)} />
+        <Alert
+          type="error"
+          showIcon
+          message={t(`errors:${result.error.code}`)}
+          action={
+            <Button size="small" onClick={() => setRevision((value) => value + 1)}>
+              {t('common:retry')}
+            </Button>
+          }
+        />
       )}
-
-      <FileTable
-        entries={page?.entries ?? []}
-        loading={loading}
-        showPath
-        onOpenDirectory={onOpenDirectory}
-        onSelect={(entry): void => {
-          setSelectedPath(entry.relativePath)
-        }}
-      />
-
+      {!invalidSize && !invalidExtension && (!result || result.success) && (
+        <FileTable
+          entries={page?.entries ?? []}
+          loading={pending || loading}
+          showPath
+          onOpenDirectory={onOpenDirectory}
+          onSelect={(entry) => setSelectedPath(entry.relativePath)}
+        />
+      )}
       {page && (
         <div className="ff-pagination">
           <Typography.Text type="secondary">
-            {t('totalMatches', {
-              count: page.total
-            })}
+            {t('totalMatches', { count: page.total })}
           </Typography.Text>
-
-          <Space>
-            <Button
-              disabled={offset === 0}
-              onClick={(): void => {
-                setOffset(Math.max(0, offset - PAGE_SIZE))
-
-                setSelectedPath(null)
-              }}
-            >
-              {t('previousPage')}
-            </Button>
-
-            <Button
-              disabled={page.nextOffset === null}
-              onClick={(): void => {
-                if (page.nextOffset !== null) {
-                  setOffset(page.nextOffset)
-
-                  setSelectedPath(null)
-                }
-              }}
-            >
-              {t('nextPage')}
-            </Button>
-          </Space>
+          <Pagination
+            current={Math.floor(filters.offset / filters.limit) + 1}
+            pageSize={filters.limit}
+            total={page.total}
+            pageSizeOptions={[...CATALOG_PAGE_SIZES]}
+            showSizeChanger
+            showQuickJumper
+            onChange={(pageNumber, size) => {
+              setFilters((previous) => changePage(previous, pageNumber, size, page.total))
+              setSelectedPath(null)
+            }}
+          />
         </div>
       )}
-
-      {selected && <FileDetails entry={selected} onClose={(): void => setSelectedPath(null)} />}
+      {selected && <FileDetails entry={selected} onClose={() => setSelectedPath(null)} />}
     </div>
   )
 }

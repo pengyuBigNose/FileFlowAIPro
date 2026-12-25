@@ -1,5 +1,6 @@
-import { Alert, Button, Card, Empty, Progress, Space, Tag, Typography } from 'antd'
+import { Alert, Button, Card, Empty, Tag, Typography } from 'antd'
 import type { ReactElement } from 'react'
+import type { RegularFileCategory } from '@fileflow/protocol'
 import {
   ArrowRightOutlined,
   FileOutlined,
@@ -11,14 +12,17 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { useAppStore } from '../../app/store'
-import { getShellCopy } from '../../shared/design/shell_copy'
 import { selectDashboardSummary } from '../../shared/design/dashboard_model'
 import { RuntimeStatusCard } from './RuntimeStatusCard'
 import { useWorkspaceStore } from '../workspace/store'
 import { WorkspaceCard } from '../workspace/components/WorkspaceCard'
 import { useScanPolling } from '../files/hooks/useScanPolling'
 import { useDiscoveryStore } from '../files/store'
-import { formatBytes, formatFileDate } from '../files/format'
+import { formatBytes } from '../files/format'
+import { createCatalogIntent, type AnalysisTarget } from '../../shared/design/analysis_model'
+import { CategoryCharts } from './components/CategoryCharts'
+import { LargestFiles } from './components/LargestFiles'
+import { ScanDetails } from './components/ScanDetails'
 
 export function DashboardPage(): ReactElement {
   const navigate = useAppStore((s) => s.navigate)
@@ -28,9 +32,9 @@ export function DashboardPage(): ReactElement {
   const scope = useDiscoveryStore((s) => s.scope)
   const scan = useDiscoveryStore((s) => s.scan)
   const rawSummary = useDiscoveryStore((s) => s.summary)
+  const discoveryBusy = useDiscoveryStore((s) => s.busy)
   const discoveryError = useDiscoveryStore((s) => s.error)
   const { t, i18n } = useTranslation(['dashboard', 'workspace', 'files', 'errors', 'navigation'])
-  const copy = getShellCopy(i18n.resolvedLanguage)
   const locale = i18n.resolvedLanguage ?? 'en-US'
   useScanPolling()
 
@@ -42,26 +46,71 @@ export function DashboardPage(): ReactElement {
     workspaceBusy,
     scope,
     scan,
-    rawSummary
+    discoveryBusy === 'start' ? null : rawSummary
   )
   const stats = summary?.statistics
-  const categories = stats?.categories.filter((c) => c.count > 0) ?? []
+  const activeScan =
+    authorized &&
+    scope &&
+    scan &&
+    scope.workspaceId === snapshot.workspace?.id &&
+    scan.workspaceId === scope.workspaceId
+      ? scan
+      : null
+  // Capture immutable version identifiers, not the mutable summary object.
+  const chartWorkspaceId = summary?.workspaceId
+  const chartTaskId = summary?.taskId
+  const chartGeneration = scope?.generation
+
+  // Event handlers do not need manual memoization. ChartCanvas owns its lifecycle.
+  function navigateAnalysis(target: AnalysisTarget): void {
+    const workspace = useWorkspaceStore.getState()
+    const discovery = useDiscoveryStore.getState()
+    const current = selectDashboardSummary(
+      workspace.snapshot.status,
+      workspace.snapshot.workspace?.id ?? null,
+      workspace.busy,
+      discovery.scope,
+      discovery.scan,
+      discovery.busy === 'start' ? null : discovery.summary
+    )
+
+    if (
+      current &&
+      discovery.scope &&
+      current.workspaceId === chartWorkspaceId &&
+      current.taskId === chartTaskId &&
+      discovery.scope.generation === chartGeneration
+    ) {
+      useAppStore
+        .getState()
+        .openCatalog(createCatalogIntent(current, discovery.scope.generation, target))
+    }
+  }
+
+  function selectCategory(category: RegularFileCategory): void {
+    navigateAnalysis({ mode: 'category', category })
+  }
   const formatCount = (value: number | undefined): string =>
     value === undefined ? '—' : new Intl.NumberFormat(locale).format(value)
-  const coverage = summary ? t(`files:coverage_${summary.coverage}`) : copy.indexPending
+  const coverage = summary ? t(`files:coverage_${summary.coverage}`) : t('dashboard:indexPending')
   const metrics = [
-    { label: copy.indexedFiles, icon: <FileOutlined />, value: formatCount(stats?.totalFiles) },
     {
-      label: copy.indexedDirectories,
+      label: t('dashboard:indexedFiles'),
+      icon: <FileOutlined />,
+      value: formatCount(stats?.totalFiles)
+    },
+    {
+      label: t('dashboard:indexedDirectories'),
       icon: <FolderOutlined />,
       value: formatCount(stats?.totalDirectories)
     },
     {
-      label: copy.scannedSize,
+      label: t('dashboard:scannedSize'),
       icon: <HddOutlined />,
       value: stats ? formatBytes(stats.totalBytes, locale) : '—'
     },
-    { label: copy.indexCoverage, icon: <SafetyCertificateOutlined />, value: coverage }
+    { label: t('dashboard:indexCoverage'), icon: <SafetyCertificateOutlined />, value: coverage }
   ]
 
   async function openFiles(): Promise<void> {
@@ -78,7 +127,7 @@ export function DashboardPage(): ReactElement {
     <div className="page ff-dashboard">
       <div className="ff-dashboard-heading">
         <div className="page-heading">
-          <div className="ff-eyebrow">{copy.overview}</div>
+          <div className="ff-eyebrow">{t('dashboard:overview')}</div>
           <Typography.Title level={2}>{t('title')}</Typography.Title>
           <Typography.Text type="secondary">{t('description')}</Typography.Text>
         </div>
@@ -87,24 +136,26 @@ export function DashboardPage(): ReactElement {
         <div className="ff-hero-copy">
           <Tag color={authorized ? 'success' : 'default'}>
             {switching
-              ? copy.workspaceSwitching
+              ? t('workspace:workspaceSwitching')
               : authorized
                 ? t('workspace:authorized')
                 : snapshot.workspace
-                  ? copy.needsAuthorization
-                  : copy.notIndexed}
+                  ? t('workspace:needsAuthorization')
+                  : t('dashboard:notIndexed')}
           </Tag>
           <h2>
-            {switching ? copy.workspaceSwitching : (snapshot.workspace?.name ?? copy.openWorkspace)}
+            {switching
+              ? t('workspace:workspaceSwitching')
+              : (snapshot.workspace?.name ?? t('workspace:openWorkspace'))}
           </h2>
           <p>
             {switching
               ? ''
               : authorized
-                ? copy.authorizedDescription
+                ? t('workspace:authorizedDescription')
                 : snapshot.workspace
-                  ? copy.needsAuthorizationDescription
-                  : copy.openWorkspaceDescription}
+                  ? t('workspace:needsAuthorizationDescription')
+                  : t('workspace:openWorkspaceDescription')}
           </p>
           {!switching && snapshot.workspace && (
             <div className="ff-hero-path" title={snapshot.workspace.rootPath}>
@@ -122,10 +173,11 @@ export function DashboardPage(): ReactElement {
             void openFiles()
           }}
         >
-          {snapshot.workspace ? copy.openFiles : t('workspace:select')} <ArrowRightOutlined />
+          {snapshot.workspace ? t('navigation:openFiles') : t('workspace:select')}{' '}
+          <ArrowRightOutlined />
         </Button>
       </section>
-      <div className="ff-metrics" aria-label={copy.overview}>
+      <div className="ff-metrics" aria-label={t('dashboard:overview')}>
         {metrics.map((metric) => (
           <Card key={metric.label} className="ff-metric-card">
             <span className="ff-metric-icon" aria-hidden="true">
@@ -142,112 +194,63 @@ export function DashboardPage(): ReactElement {
       {discoveryError && authorized && (
         <Alert showIcon type="error" message={t(`errors:${discoveryError.code}`)} />
       )}
-      <div className="ff-dashboard-grid">
-        <Card title={copy.distribution} className="ff-dashboard-card">
-          {categories.length === 0 ? (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={summary ? copy.noCategories : t('files:noStatistics')}
-            />
-          ) : (
-            <div className="ff-category-list">
-              {categories.map((category) => (
-                <div className="ff-category-stat" key={category.category}>
-                  <Typography.Text>{t(`files:category_${category.category}`)}</Typography.Text>
-                  <Progress
-                    percent={
-                      stats && stats.totalFiles > 0
-                        ? Math.round((category.count / stats.totalFiles) * 100)
-                        : 0
-                    }
-                    showInfo={false}
-                    size="small"
-                  />
-                  <Typography.Text type="secondary">{formatCount(category.count)}</Typography.Text>
-                </div>
-              ))}
-            </div>
-          )}
+      {summary && scope ? (
+        <CategoryCharts
+          key={`${scope.generation}:${summary.taskId}`}
+          summary={summary}
+          onCategory={selectCategory}
+        />
+      ) : (
+        <Card title={t('files:categoryDistribution')}>
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dashboard:noIndex')} />
         </Card>
-        <Card
-          title={copy.scanDetails}
-          className="ff-dashboard-card"
-          extra={
-            <Button type="link" onClick={() => navigate('files')}>
-              {copy.openFiles}
-            </Button>
-          }
-        >
-          {authorized &&
-          scope &&
-          scan &&
-          scope.workspaceId === snapshot.workspace?.id &&
-          scan.workspaceId === scope.workspaceId ? (
-            <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-              <Tag
-                color={
-                  scan.status === 'failed'
-                    ? 'error'
-                    : scan.status === 'completed'
-                      ? 'success'
-                      : 'default'
-                }
-              >
-                {t(`files:status_${scan.status}`)}
-              </Tag>
-              <div className="ff-detail-row">
-                <span>{t('files:examinedEntries')}</span>
-                <strong>{formatCount(scan.progress.examinedEntries)}</strong>
-              </div>
-              <div className="ff-detail-row">
-                <span>{t('files:scanIssues')}</span>
-                <strong>
-                  {formatCount(scan.progress.issues.reduce((sum, issue) => sum + issue.count, 0))}
-                </strong>
-              </div>
-              <div className="ff-detail-row">
-                <span>{t('files:elapsed')}</span>
-                <strong>
-                  {new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(
-                    scan.progress.elapsedMs / 1000
-                  )}{' '}
-                  s
-                </strong>
-              </div>
-              {summary && (
-                <div className="ff-detail-row">
-                  <span>{copy.scanTime}</span>
-                  <strong>{formatFileDate(summary.scannedAt, locale)}</strong>
-                </div>
-              )}
-            </Space>
-          ) : (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.notIndexed} />
-          )}
-        </Card>
+      )}
+      <div className="ff-dashboard-grid ff-analysis-grid">
+        {summary && scope ? (
+          <LargestFiles
+            key={`${scope.generation}:${summary.taskId}`}
+            summary={summary}
+            onViewAll={() => navigateAnalysis({ mode: 'largest' })}
+          />
+        ) : (
+          <Card title={t('dashboard:largest')}>
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dashboard:noIndex')} />
+          </Card>
+        )}
+        {authorized && scope && scope.workspaceId === snapshot.workspace?.id ? (
+          <ScanDetails
+            key={scope.generation}
+            scan={activeScan}
+            onOpenFiles={() => navigate('files')}
+          />
+        ) : (
+          <Card title={t('dashboard:scanDetails')}>
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('dashboard:notIndexed')} />
+          </Card>
+        )}
       </div>
       <div className="ff-dashboard-grid ff-dashboard-lower">
         <WorkspaceCard />
         <div className="ff-dashboard-stack">
           <RuntimeStatusCard />
-          <Card title={copy.upcoming}>
+          <Card title={t('dashboard:upcoming')}>
             <div className="ff-detail-row">
               <Button type="link" onClick={() => navigate('duplicates')}>
                 {t('navigation:duplicates')}
               </Button>
-              <Tag>{copy.planned}</Tag>
+              <Tag>{t('dashboard:planned')}</Tag>
             </div>
             <div className="ff-detail-row">
               <Button type="link" onClick={() => navigate('automation')}>
                 {t('navigation:automation')}
               </Button>
-              <Tag>{copy.planned}</Tag>
+              <Tag>{t('dashboard:planned')}</Tag>
             </div>
             <div className="ff-detail-row">
               <Button type="link" onClick={() => navigate('history')}>
                 {t('navigation:history')}
               </Button>
-              <Tag>{copy.planned}</Tag>
+              <Tag>{t('dashboard:planned')}</Tag>
             </div>
           </Card>
         </div>

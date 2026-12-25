@@ -672,3 +672,196 @@ body {
     transition: none !important;
   }
 }
+
+/* Sprint 05.6.5.2–3: analysis dashboard */
+.ff-analysis-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 350px), 1fr));
+  align-items: start;
+}
+.ff-analysis-card {
+  min-width: 0;
+}
+.ff-analysis-chart {
+  width: 100%;
+  height: 240px;
+  min-width: 0;
+}
+.ff-donut-wrap {
+  position: relative;
+}
+.ff-donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  gap: 4px;
+  color: var(--ff-text-secondary);
+  font-size: 12px;
+}
+.ff-donut-center strong,
+.ff-analysis-total {
+  font-size: 24px;
+  font-weight: 650;
+  color: var(--ff-text);
+  font-variant-numeric: tabular-nums;
+}
+.ff-analysis-total {
+  padding: 0 4px 8px;
+  text-align: center;
+}
+.ff-analysis-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ff-legend-button {
+  display: flex;
+  width: 100%;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ff-text-secondary);
+  background: transparent;
+  border: 0;
+  padding: 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.ff-legend-button:hover {
+  background: var(--ff-hover);
+}
+.ff-legend-button strong {
+  color: var(--ff-text);
+  min-width: 50px;
+  text-align: right;
+}
+.ff-legend-name {
+  flex: 1;
+  color: var(--ff-text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ff-color-dot {
+  width: 10px;
+  height: 10px;
+  flex: 0 0 10px;
+  border-radius: 3px;
+}
+.ff-analysis-note {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 12px 0 0;
+  color: var(--ff-text-secondary);
+}
+.ff-largest-list,
+.ff-issue-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ff-largest-row {
+  display: grid;
+  grid-template-columns: 22px 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding-block: 4px;
+}
+.ff-largest-rank {
+  color: var(--ff-text-secondary);
+  font-size: 12px;
+}
+.ff-largest-name {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ff-largest-name strong,
+.ff-largest-name > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ff-largest-name > span {
+  font-size: 11px;
+  color: var(--ff-text-secondary);
+}
+.ff-largest-size {
+  color: var(--ff-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ff-largest-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--ff-hover);
+  overflow: hidden;
+}
+.ff-largest-track span {
+  display: block;
+  height: 100%;
+  background: var(--ff-primary);
+  border-radius: 4px;
+}
+.ff-issue-list {
+  padding-top: 12px;
+  border-top: 1px solid var(--ff-border);
+}
+.ff-issue-list small {
+  color: var(--ff-text-secondary);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  .ff-analysis-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ff-analysis-chart {
+    height: 220px;
+  }
+}
+
+/* Sprint 05.6.5.4–5: responsive catalog controls */
+.ff-catalog-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--ff-border);
+  border-radius: 10px;
+  background: var(--ff-surface);
+}
+.ff-catalog-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 12px;
+}
+.ff-catalog-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.ff-catalog-field .ant-select,
+.ff-catalog-field .ant-input-number {
+  width: 100%;
+}
+.ff-pagination .ant-pagination {
+  flex-wrap: wrap;
+}
+@media (max-width: 820px) {
+  .ff-explorer-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ff-directory-tree {
+    max-height: 240px;
+    border-right: 0;
+    border-bottom: 1px solid var(--ff-border);
+  }
+}
